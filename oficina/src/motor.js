@@ -599,7 +599,9 @@ const D_al = m => m.D.temp.alerta;
 export class Som {
   constructor() { this.ctx = null; this.no = null; this.modo = 'parado'; this._mudo = false; this._sala = 1; this._fila = []; this._c = {}; this._pr = null; }
   // chame DENTRO do gesto (pointerup/touchend/click). Pode chamar de novo a cada toque: só retoma o contexto.
-  iniciar() {
+  // toque=true só em touchend/click: depois de sair e voltar, o iOS pode devolver o contexto "running" e mudo, então um novo é criado no gesto.
+  iniciar(toque) {
+    if (this.ctx && toque && (this._velho || this.ctx.state === 'closed')) this._solta();
     if (this.ctx) { this._acorda(); return this._pr; }
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) { this.modo = 'sem'; return Promise.resolve(false); }
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* só Safari novo */ }
@@ -607,8 +609,18 @@ export class Som {
     // destrava o iOS com um buffer mudo tocado no próprio gesto
     try { const b = ctx.createBuffer(1, 1, ctx.sampleRate), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) { /* segue */ }
     this._acorda();
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) { const p = this.ctx.suspend(); p && p.catch && p.catch(() => {}); } else this._acorda(); });
+    ctx.onstatechange = () => { if (this.ctx === ctx && ctx.state === 'interrupted') this._velho = true; }; // ligação, Siri, outro app
+    if (typeof document !== 'undefined' && !this._ouve) {
+      this._ouve = true;
+      document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) { this._velho = true; const p = this.ctx.suspend(); p && p.catch && p.catch(() => {}); } else this._acorda(); });
+      addEventListener('pageshow', e => { if (e.persisted) this._velho = true; });
+    }
     return this._pr = this._liga(ctx);
+  }
+  _solta() {
+    const c = this.ctx, n = this.no; this.ctx = this.no = this._manda = this._m = null; this._velho = false; this.modo = 'parado'; this._fila = [];
+    try { if (n) { n.onaudioprocess = n.onprocessorerror = null; n.disconnect(); } } catch (e) { /* já solto */ }
+    try { c.onstatechange = null; const p = c.close(); p && p.catch && p.catch(() => {}); } catch (e) { /* já fechado */ }
   }
   _acorda() { const c = this.ctx; if (c && c.state !== 'running') { try { const p = c.resume(); p && p.catch && p.catch(() => {}); } catch (e) { /* espera outro gesto */ } } }
   async _liga(ctx) {
@@ -617,6 +629,7 @@ export class Som {
       try {
         u = URL.createObjectURL(new Blob([FONTE()], { type: 'application/javascript' }));
         await ctx.audioWorklet.addModule(u);
+        if (this.ctx !== ctx) { URL.revokeObjectURL(u); return false; }
         const no = new AudioWorkletNode(ctx, 'oficina-motor', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
         no.onprocessorerror = () => { try { no.disconnect(); } catch (e) { /* já solto */ } this._reserva(ctx); };
         this._manda = m => no.port.postMessage(m); no.connect(ctx.destination); this.no = no; this.modo = 'worklet';
@@ -626,6 +639,7 @@ export class Som {
     this._par({ vol: this._mudo ? 0 : 1, sala: this._sala }); const f = this._fila; this._fila = []; if (f.length) this._manda({ e: f }); return true;
   }
   _reserva(ctx) {
+    if (this.ctx !== ctx) return;
     const nu = criaNucleo(ctx.sampleRate), no = ctx.createScriptProcessor(2048, 0, 2);
     no.onaudioprocess = ev => { const o = ev.outputBuffer, L = o.getChannelData(0), R = o.getChannelData(1); nu.bloco(L, R, L.length); };
     this._manda = m => { if (m.p) nu.param(m.p); if (m.e) m.e.forEach(nu.aciona); };
