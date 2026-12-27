@@ -100,7 +100,12 @@ function marca(id){for(const[m,e,i]of hl){m.material=e;}hl=[];sel=id;if(!id||!mo
 let mode='capa',msgT=0,volta=null;
 const diz=(s,t=3.4)=>{$('msg').textContent=s;$('msg').style.opacity=1;msgT=t};
 const ef=(n,o)=>som&&som.efeito(n,o);
-function folha(h){$('sh').classList.toggle('hide',!h);$('sh').innerHTML=h||'';$('sh').scrollTop=0;$('pn').innerHTML=''}
+// as listas ficam onde estavam quando a tela é redesenhada ou reaberta; casa() esquece tudo
+const rol=new Map();let rolK='';
+const filasH=()=>[...$('sh').querySelectorAll('.mg')].map((e,i)=>{const b=e.querySelector('button'),d=b&&b.id.match(/^[a-z]+_?/i);return[e,(d?d[0]:'x')+i]});
+function folha(h){const sh=$('sh');if(sh.innerHTML){if(rolK)rol.set(rolK,sh.scrollTop);for(const[e,k]of filasH())rol.set(k,e.scrollLeft)}sh.classList.toggle('hide',!h);sh.innerHTML=h||'';$('pn').innerHTML='';if(mode=='casa')rol.clear();
+const tt=$('tt').children[0].textContent,on=[...sh.querySelectorAll('.on,.a')].find(b=>!b.closest('.mg'));rolK=!h||mode=='casa'||tt=='Entrega'||sh.querySelector('#sg')?'':'|'+tt+'|'+(on?on.textContent:'');sh.scrollTop=rolK&&rol.get(rolK)||0;
+for(const[e,k]of filasH()){const f=e.firstElementChild;if(f&&f.classList.contains('p'))continue;e.scrollLeft=rol.get(k)||0;const s=e.querySelector('.on,.a');if(s){const r=e.getBoundingClientRect(),q=s.getBoundingClientRect(),m=44;if(q.left<r.left+14)e.scrollLeft-=r.left+m-q.left;else if(q.right>r.right-14)e.scrollLeft+=q.right-r.right+m}}}
 let trava=0;const largou=()=>{if(trava==1/0)trava=performance.now()+380};for(const t of['pointerup','pointercancel','touchend'])addEventListener(t,largou,true);const prende=()=>{trava=1/0;setTimeout(()=>{if(trava==1/0)trava=0},2500);setTimeout(()=>{const s=document.elementFromPoint;},0)};
 function ev(m){for(const k in m){const e=$(k);if(e)e.onclick=()=>{if(performance.now()<trava)return;ef('encaixa');m[k](e)}}}
 function topo(t,s,bk){$('tt').children[0].textContent=t;$('tt').children[1].textContent=s||'';$('bk').classList.toggle('hide',!bk);volta=bk;$('gr').innerHTML=S?`${din(S.m)}<small>${'★'} ${S.fama}</small>`:''}
