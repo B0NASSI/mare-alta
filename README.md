@@ -2,4 +2,4 @@
 
 - `index.html`: Maré Alta, sobrevivência
 - `torno/`: Torneiro, simulador de torno
-- `oficina/`: Oficina de Antigos, mecânica e restauração de clássicos brasileiros
+- `oficina/`: Mecânica Real, mecânica e restauração de clássicos brasileiros

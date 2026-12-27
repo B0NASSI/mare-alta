@@ -45,7 +45,19 @@ export function criaNucleo(sr) {
     // quatro em linha: ignição a cada 180 graus, segunda ordem forte, ronco mais seco e agudo que o seis
     quatro: { ordem: [0, 2, 3, 1], gan: [0.94, 1.05, 0.97, 1.02], atraso: [2, 0, 0, 2], via: [0, 0, 0, 0], sub: 11, ms: 0.50, cauda: 48, gordo: 0.14, irr: 0.045, jit: 0.7,
       tuboA: [3.6, 0.46, 1700], tuboB: [3.6, 0.46, 1700], tuboS: [3.0, 0.44, 2200], silF: 800, silQ: 0.85, modos: [[112, 1.7, 0.8], [205, 2.2, 1.2], [370, 2.6, 1.0], [640, 3.2, 0.55]],
-      apito: [[520, 3, 0.4], [1100, 4, 0.22]], apG: 0.4, adm: [[190, 2.8], [430, 3]], admG: 1.3, vent: 0.10, pas: 9, valv: 0.20, vf: [2100, 4100], pinoF: [6300, 3200], dentes: 135, mot: 0.85, ge: 1.8, gr: 0.75, inj: 1 }
+      apito: [[520, 3, 0.4], [1100, 4, 0.22]], apG: 0.4, adm: [[190, 2.8], [430, 3]], admG: 1.3, vent: 0.10, pas: 9, valv: 0.20, vf: [2100, 4100], pinoF: [6300, 3200], dentes: 135, mot: 0.85, ge: 1.8, gr: 0.75, inj: 1 },
+    // quatro pequeno a carburador, comando no cabeçote: ronco curto e estalado, gosta de giro
+    ohc: { ordem: [0, 2, 3, 1], gan: [0.92, 1.06, 0.95, 1.04], atraso: [3, 0, 0, 3], via: [0, 0, 0, 0], sub: 9, ms: 0.42, cauda: 38, gordo: 0.15, irr: 0.085, jit: 1.3,
+      tuboA: [2.9, 0.50, 2100], tuboB: [2.9, 0.50, 2100], tuboS: [2.4, 0.46, 2700], silF: 960, silQ: 0.9, modos: [[134, 1.9, 0.8], [248, 2.4, 1.2], [455, 3.0, 1.0], [780, 3.6, 0.6]],
+      apito: [[640, 4, 0.4], [1280, 5, 0.22]], apG: 0.5, adm: [[230, 2.8], [520, 3]], admG: 1.0, vent: 0.10, pas: 9, valv: 0.42, vf: [2000, 3900], pinoF: [6700, 3400], dentes: 124, mot: 0.8, ge: 1.9, gr: 0.75, inj: 0 },
+    // quatro com varetas: mais grave e abafado, com o tique das válvulas aparecendo na lenta
+    ohv: { ordem: [0, 2, 3, 1], gan: [0.96, 1.04, 0.98, 1.0], atraso: [4, 0, 0, 4], via: [0, 0, 0, 0], sub: 10, ms: 0.48, cauda: 44, gordo: 0.17, irr: 0.090, jit: 1.4,
+      tuboA: [4.2, 0.48, 1500], tuboB: [4.2, 0.48, 1500], tuboS: [3.3, 0.44, 1900], silF: 720, silQ: 0.85, modos: [[98, 1.7, 0.9], [176, 2.2, 1.2], [315, 2.8, 0.95], [560, 3.4, 0.45]],
+      apito: [[440, 3, 0.4], [900, 4, 0.2]], apG: 0.42, adm: [[165, 2.6], [380, 2.8]], admG: 0.95, vent: 0.26, pas: 5, valv: 0.55, vf: [1600, 3100], pinoF: [6100, 3100], dentes: 132, mot: 0.85, ge: 1.8, gr: 0.8, inj: 0 },
+    // cinco em linha 20V: ignição a cada 144 graus, pulsação ímpar que dá o ronco rouco e cantado
+    cinco: { ordem: [0, 1, 3, 4, 2], gan: [0.90, 1.08, 0.97, 1.06, 0.92], atraso: [3.2, 0.8, 0, 1.6, 4.2], via: [0, 0, 0, 0, 0], sub: 13, ms: 0.50, cauda: 54, gordo: 0.13, irr: 0.030, jit: 0.5,
+      tuboA: [4.4, 0.52, 1900], tuboB: [4.4, 0.52, 1900], tuboS: [3.4, 0.46, 2400], silF: 860, silQ: 0.95, modos: [[118, 1.7, 0.8], [230, 2.4, 1.3], [410, 3.0, 1.15], [720, 3.4, 0.6]],
+      apito: [[560, 4, 0.45], [1180, 5, 0.25]], apG: 0.42, adm: [[180, 3], [400, 3.4]], admG: 1.45, vent: 0.10, pas: 9, valv: 0.17, vf: [2400, 4600], pinoF: [6300, 3200], dentes: 135, mot: 0.8, ge: 1.7, gr: 0.78, inj: 1 }
   };
 
   let T = null, n = 4, nome = '';
@@ -111,7 +123,7 @@ export function criaNucleo(sr) {
     pneu(o) { const d = o.dur || 0.22; grao('b', 0, d, 0.05, 780 + rnd() * 120, 700, 1, 0.03, 1); grao('r', 0, d, 0.20, 1500, 1300, 3, 0.03, 1); },
     semaforo(o) { grao('m', 0, o.v ? 0.5 : 0.16, 0.24, o.v ? 1046 : 523, 0, 1, 0.004); },
     clac() { grao('r', 0, 0.02, 0.8, 1300, 0, 2); grao('t', 0, 0.05, 0.45, 260, 170); grao('t', 0, 0.045, 0.14, 1750); },
-    buzina(o) { const f = o.tipo === 'seis' ? [345, 432] : o.tipo === 'injet' ? [415, 500] : o.tipo === 'quatro' ? [440] : [388]; const d = o.dur || 0.55; for (const x of f) grao('b', 0, d, f.length > 1 ? 0.24 : 0.36, x, x, 1, 0.012, 1); }
+    buzina(o) { const f = o.tipo === 'seis' ? [345, 432] : o.tipo === 'injet' ? [415, 500] : o.tipo === 'cinco' ? [405, 490] : o.tipo === 'quatro' ? [440] : o.tipo === 'ohv' ? [370, 455] : o.tipo === 'ohc' ? [425] : [388]; const d = o.dur || 0.55; for (const x of f) grao('b', 0, d, f.length > 1 ? 0.24 : 0.36, x, x, 1, 0.012, 1); }
   };
 
   function aciona(e) {
@@ -336,6 +348,43 @@ export const DADOS = {
     vacuo: { min: 17, max: 21 }, temp: { ideal: 92, alerta: 112 }, compressao: { min: 10, max: 12.5, un: 'kgf/cm²' },
     torque: [[0, 78], [500, 104], [850, 122], [1300, 138], [2000, 157], [2600, 168], [3000, 172.6], [3600, 171], [4400, 167], [5000, 161.5], [5400, 157.4], [5900, 138], [6300, 112], [6800, 40], [7300, -30]],
     potMax: { cv: 121, rpm: 5400, norma: 'ABNT líquida' }, torqueMax: { kgfm: 17.6, rpm: 3000 }, arranque: [80, 262]
+  },
+  quatro10: {
+    nome: 'Quatro em linha 1.0i', base: 'quatro', cilindrada: 994, inercia: 0.105, freio: 24, atrito: [8.5, 0.0017], rpmMax: 6500, corte: 6750,
+    torque: [[0, 34], [500, 47], [850, 56], [1300, 64], [2000, 73], [2600, 78], [3000, 79.5], [3600, 79], [4400, 77.5], [5200, 75], [6000, 71.4], [6500, 62], [7000, 34], [7500, -20]],
+    potMax: { cv: 61, rpm: 6000, norma: 'ABNT líquida' }, torqueMax: { kgfm: 8.1, rpm: 3000 }, arranque: [48, 275]
+  },
+  cinco: {
+    nome: 'Cinco em linha 2.0 20V', cil: 5, ordem: [1, 2, 4, 5, 3], cilindrada: 1998, inercia: 0.17, freio: 40, atrito: [16, 0.0031], rpmMax: 6800, corte: 7050,
+    ponto: { ideal: 10, min: 9, max: 11, curso: [0, 20], un: '° APMS', automatico: true }, folgaPlat: null,
+    lenta: { ideal: 820, min: 770, max: 870, curso: [500, 1400], un: 'rpm', automatico: true }, mistura: { ideal: 0, min: -0.12, max: 0.12, curso: [-1, 1], automatico: true },
+    folgaValv: { ideal: 0, min: 0, max: 0.05, curso: [0, 0.5], un: 'mm', hidraulico: true },
+    vacuo: { min: 17, max: 21 }, temp: { ideal: 92, alerta: 112 }, compressao: { min: 11, max: 13.3, un: 'kgf/cm²' },
+    torque: [[0, 74], [500, 98], [850, 116], [1300, 132], [2000, 150], [2800, 164], [3600, 175], [4500, 180.5], [5200, 176], [6000, 166.2], [6500, 151], [7000, 118], [7400, 40], [7800, -30]],
+    potMax: { cv: 142, rpm: 6000, norma: 'ABNT líquida' }, torqueMax: { kgfm: 18.4, rpm: 4500 }, arranque: [84, 265]
+  },
+  ohc: {
+    nome: 'Quatro em linha 1.3', cil: 4, ordem: [1, 3, 4, 2], cilindrada: 1297, inercia: 0.115, freio: 26, atrito: [10, 0.0021], rpmMax: 6000, corte: null,
+    ponto: { ideal: 10, min: 8, max: 12, curso: [-10, 30], un: '° APMS' }, folgaPlat: { ideal: 0.40, min: 0.35, max: 0.45, curso: [0, 0.9], un: 'mm' },
+    lenta: { ideal: 850, min: 800, max: 900, curso: [450, 1500], un: 'rpm' }, mistura: { ideal: 0, min: -0.12, max: 0.12, curso: [-1, 1] },
+    folgaValv: { ideal: 0, min: 0, max: 0.05, curso: [0, 0.5], un: 'mm', hidraulico: true },
+    vacuo: { min: 16, max: 20 }, temp: { ideal: 90, alerta: 112 }, compressao: { min: 9, max: 11.3, un: 'kgf/cm²' },
+    torque: [[0, 42], [500, 60], [850, 72], [1300, 82], [2000, 92], [2600, 96.5], [3000, 97], [3800, 94], [4600, 87], [5400, 79.4], [6000, 65], [6500, 35], [7000, -15]],
+    potMax: { cv: 61, rpm: 5400, norma: 'ABNT' }, torqueMax: { kgfm: 9.9, rpm: 3000 }, arranque: [58, 268]
+  },
+  ohv: {
+    nome: 'Quatro em linha 1.6 com varetas', cil: 4, ordem: [1, 3, 4, 2], cilindrada: 1555, inercia: 0.14, freio: 30, atrito: [12, 0.0026], rpmMax: 5500, corte: null,
+    ponto: { ideal: 8, min: 6, max: 10, curso: [-10, 30], un: '° APMS' }, folgaPlat: { ideal: 0.40, min: 0.35, max: 0.45, curso: [0, 0.9], un: 'mm' },
+    lenta: { ideal: 800, min: 750, max: 850, curso: [450, 1500], un: 'rpm' }, mistura: { ideal: 0, min: -0.12, max: 0.12, curso: [-1, 1] },
+    folgaValv: { ideal: 0.20, min: 0.16, max: 0.24, curso: [0, 0.5], un: 'mm', hidraulico: false },
+    vacuo: { min: 16, max: 20 }, temp: { ideal: 90, alerta: 112 }, compressao: { min: 9, max: 11.3, un: 'kgf/cm²' },
+    torque: [[0, 58], [500, 80], [800, 92], [1300, 105], [2000, 115], [2800, 117.7], [3400, 115], [4200, 106], [5200, 91.8], [5700, 72], [6200, 30], [6600, -20]],
+    potMax: { cv: 68, rpm: 5200, norma: 'ABNT' }, torqueMax: { kgfm: 12, rpm: 2800 }, arranque: [68, 262]
+  },
+  ohvdr: {
+    nome: 'Quatro em linha 1.6 a álcool', base: 'ohv', compressao: { min: 10.5, max: 13, un: 'kgf/cm²' },
+    torque: [[0, 61], [500, 84], [800, 97], [1300, 110], [2000, 121], [2800, 123.6], [3400, 121], [4200, 113], [5200, 98.6], [5700, 78], [6200, 34], [6600, -20]],
+    potMax: { cv: 73, rpm: 5200, norma: 'ABNT' }, torqueMax: { kgfm: 12.6, rpm: 2800 }
   }
 };
 for (const k in DADOS) if (DADOS[k].base) DADOS[k] = Object.assign({}, DADOS[DADOS[k].base], DADOS[k]);
@@ -350,7 +399,7 @@ export class Motor {
   // tipo: 'boxer' | 'seis' | 'injet' ou as variantes 'boxer1600' | 'seis250s'
   constructor(tipo) {
     const D = DADOS[tipo] || DADOS.boxer; this.variante = tipo; this.D = D; this.tipo = D.base || (DADOS[tipo] ? tipo : 'boxer');
-    this.inj = this.tipo === 'injet' || this.tipo === 'quatro'; const n = this.n = D.cil; this.ord = D.ordem.map(x => x - 1);
+    this.inj = this.tipo === 'injet' || this.tipo === 'quatro' || this.tipo === 'cinco'; const n = this.n = D.cil; this.ord = D.ordem.map(x => x - 1);
     this.est = {
       ponto: D.ponto.ideal, folgaPlat: D.folgaPlat ? D.folgaPlat.ideal : null, mistura: 0, lenta: D.lenta.ideal,
       folgaValv: Array(n).fill(D.folgaValv.ideal), cil: Array.from({ length: n }, () => ({ faisca: 1, comp: 1, comb: 1 })),
@@ -502,7 +551,7 @@ export class Motor {
     // ---- leituras suavizadas
     const inst = this.rpm > 100 ? 29.9 * (1 - (this.tipo === 'boxer' ? 0.35 : 0.24) - (this.tipo === 'boxer' ? 0.65 : 0.76) * this.map) : 0; let mf = 0; for (const x of this.ema) mf += x; mf /= this.n;
     const vA = Math.max(0, inst - (this.ligado ? 6 * mf * (0.7 + 0.3 * Math.sin(this.t * 9)) + 0.32 * Math.max(0, -d.a) + 2 * d.pob + 1.4 * d.ric : 0)); this.vac += (vA - this.vac) * Math.min(1, dt / 0.12);
-    const base = { boxer: 0.07, seis: 0.045, injet: 0.018, quatro: 0.03 }[this.tipo], baixo = 1 - 0.65 * deg(900, 3000, this.rpm);
+    const base = { boxer: 0.07, seis: 0.045, injet: 0.018, quatro: 0.03, ohc: 0.045, ohv: 0.05, cinco: 0.022 }[this.tipo], baixo = 1 - 0.65 * deg(900, 3000, this.rpm);
     let des = 0, mq = 0; for (let c = 0; c < this.n; c++) mq += this._q[c] / this.n; for (let c = 0; c < this.n; c++) des += Math.abs(this._q[c] - mq) / this.n;
     const tr = this.rpm < 60 ? 0 : !this.ligado ? 0.3 : (base + 1.25 * Math.sqrt(mf) * (this.n === 4 ? 0.72 : 0.62) * (mf > 0.02 ? 1 : 0.4) + 0.5 * des + 0.16 * d.ric + 0.2 * d.pob + 0.25 * e.bateMotor) * baixo; this.trem += (lim(tr, 0, 1) - this.trem) * Math.min(1, dt / 0.2);
     this.pn += ((this.ligado ? d.pino : 0) - this.pn) * Math.min(1, dt / 0.08);
