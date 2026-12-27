@@ -3,6 +3,10 @@
 <meta name="theme-color" content="#14323a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Oficina">
 <link rel="apple-touch-icon" href="icone.png"><link rel="icon" href="icone.png"><title>Oficina de Antigos</title>
 <style>
+#sh input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;margin:0;background:none;display:block;touch-action:pan-y}
+#sh input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#1f4a5333}
+#sh input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:#c23a1e;border:3px solid #fff;box-shadow:0 1px 4px #0006}
+#sh input[type=range]:disabled{opacity:.4}
 :root{--pp:#efe6d0;--pp2:#e2d6ba;--tx:#1b2420;--v:#c23a1e;--az:#14323a;--az2:#1f4a54;--am:#f0b429;--vd:#2f7d4f;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;position:fixed;inset:0;background:#101d20;color:var(--pp);font:500 15px/1.35 "Avenir Next",Avenir,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
@@ -36,4 +40,4 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{p
 </style></head><body><canvas id="c"></canvas>
 <div id="ui" class="hide"><div id="top"><button id="bk">Voltar</button><div id="tt"><b></b><small></small></div><div id="gr"></div></div><div id="msg" role="status"></div><div id="pn"></div><div id="sh"></div><div id="pd" class="hide"></div></div>
 <div id="capa"><div><h1>Oficina de Antigos</h1><p id="cs" style="font-size:18px;margin:12px 0 0">Carregando a oficina…</p></div><div id="cb" class="g2"></div></div>
-<script src="jogo.js?v=1"></script></body></html>
+<script src="jogo.js?v=2"></script></body></html>

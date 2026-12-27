@@ -50,9 +50,9 @@ float k=mix(mix(.42,mix(.16,.7,al),ay),1.,tb); k=mix(.5,k,ax); diffuseColor.rgb*
 function mats(tipo) {
   const M = (color, metalness, roughness, o = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...o });
   const DS = { side: THREE.DoubleSide };
-  const bloco = tipo === 'injet' ? 0x2b2e31 : 0x163c6b;
+  const inj = tipo === 'injet' || tipo === 'quatro', bloco = inj ? 0x2b2e31 : 0x163c6b;
   return {
-    core: colmeia(M(tipo === 'injet' ? 0xaeb2b4 : 0x6b5638, .75, .45)),
+    core: colmeia(M(inj ? 0xaeb2b4 : 0x6b5638, .75, .45)),
     alu: ruido(M(0x9fa1a0, .72, .5), 520, .0011, .22),
     aluEsc: ruido(M(0x8d8f8c, .68, .56), 520, .0012, .35),
     mag: ruido(M(0x7f807a, .6, .6), 480, .0013, .38),
@@ -77,7 +77,7 @@ function mats(tipo) {
     cobre: M(0xb8683a, .9, .32),
     escuro: M(0x0a0a0b, .1, .9),
     papel: M(0xd9b66a, 0, .9),
-    filtroOl: M(tipo === 'injet' ? 0xe9e9e4 : 0xd9621e, .1, .35),
+    filtroOl: M(inj ? 0xe9e9e4 : 0xd9621e, .1, .35),
     bob: M(tipo === 'boxer' ? 0x17191c : 0x1a1b1d, .4, .3),
     azul: M(0x1c4fa3, .1, .4), verm: M(0xb3231c, .05, .45), verde: M(0x2c8a4b, .05, .5), amar: M(0xe2b21d, .05, .5),
     branco: M(0xf7f7f2, 0, .6, { emissive: 0x555550 }),
@@ -844,67 +844,259 @@ function injecao(E, { YD, YP, Z, plug, XE, YE, PZ, RP, ma }) {
   f.add(m.plast, tubo([V(0, .055, .05).applyQuaternion(qf).add(cf), V(0, .085, .055).applyQuaternion(qf).add(cf), V(.0, .1, .1).applyQuaternion(qf).add(cf), V(0, .1, .16).applyQuaternion(qf).add(cf)], .03, 16, 16));
 }
 
-export function buildEngine(tipo) { return tipo === 'boxer' ? boxer() : seisLinha(tipo === 'injet'); }
+/* ================= 2.0 QUATRO EM LINHA, COMANDO NO CABEÇOTE, FLUXO CRUZADO ================= */
+// polia em +Z; +X = lado do radiador (escape e velas), -X = lado do painel (admissão e alternador)
+function quatroLinha() {
+  const E = new Motor3D('quatro'), m = E.m, B = E.base, Z = i => .1395 - i * .093, YD = .215, L = .43, CY = YD + .118; // CY: centro do comando
+  // bloco de ferro
+  B.add(m.pint, ext(polyR([[-.105, -.06], [.105, -.06], [.105, -.015], [.084, .03], [.08, .165], [-.08, .165], [-.084, .03], [-.105, -.015]], .012), L, .004), [0, 0, 0]);
+  const deck = ret(.162, L, .012); for (let i = 0; i < 4; i++) furo(deck, 0, -Z(i), .0432); B.add(m.pint, ext(deck, .055), [0, YD - .0275, 0], RX);
+  for (let i = 0; i < 4; i++) {
+    const h = [.004, .036, .036, .004][i]; B.add(m.usin, new THREE.CylinderGeometry(.0428, .0428, .0545, 28, 1, true).scale(-1, 1, 1), [0, YD - .0275, Z(i)]);
+    B.add(m.aluEsc, cyl(.042, .042, .02, 32), [0, YD - .01 - h, Z(i)]); B.add(m.escuro, cyl(.028, .028, .001, 24), [0, YD + .0003 - h, Z(i)]);
+    for (const s of [-1, 1]) B.add(m.pint, cyl(.043, .043, .085, 30), [s * .040, .105, Z(i)], null, [.98, 1, 1]); // barrigas dos cilindros
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { B.add(m.usin, cyl(.006, .006, .001, 10), [s * .066, YD + .0005, .186 - i * .093]); B.add(m.pint, rbox(.010, .10, .012, .003), [s * .083, .115, .186 - i * .093]); }
+  for (const s of [-1, 1]) for (const i of [1, 2]) B.add(m.zinco, lathe([[.0185, .004], [.0175, 0], [0, 0]], 22), [s * .0815, .10, Z(i)], { d: [s, 0, 0] });
+  B.add(m.pint, rbox(.03, .05, .12, .008), [.092, .02, -.10]); for (const z of [-.145, -.055]) E.paraf(B, [.107, .025, z], [1, 0, 0], { r: .007 });
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) E.paraf(B, [s * .1085, -.055, -.165 + i * .11], [0, -1, 0], { r: .0055 });
+  // cárter de chapa, mais fundo do lado do volante
+  B.add(m.chapa, ext(ret(.232, L + .002, .018), .005, .0018), [0, -.0625, 0], RX);
+  B.add(m.chapa, ext(polyR([[-.212, -.064, .003], [-.212, -.15], [-.19, -.172], [-.02, -.172], [.03, -.12], [.19, -.112], [.212, -.095], [.212, -.064, .003]], .022), .19, .016, 6, 3), [0, 0, 0], [0, -PI / 2, 0]); E.paraf(B, [.04, -.150, -.214], [0, 0, -1], { r: .010 });
+  // volante, anel de partida e platô
+  B.add(m.pint, ext(polyR([[-.14, -.075], [.14, -.075], [.145, .05], [.09, .165], [-.09, .165], [-.145, .05]], .035), .012, .003), [0, 0, -.220]);
+  B.add(m.ferro, cyl(.128, .128, .02, 48), [0, 0, -.240], ZD); B.add(m.acoEsc, cyl(.134, .134, .009, 56), [0, 0, -.238], ZD); B.add(m.acoEsc, lathe([[0, 0], [.03, 0], [.05, .016], [.085, .023], [.102, .005], [.115, .004], [.115, 0]], 34), [0, 0, -.250], { d: [0, 0, -1] });
+  for (let i = 0; i < 6; i++) E.paraf(B, [Math.cos(i * TAU / 6) * .107, Math.sin(i * TAU / 6) * .107, -.255], [0, 0, -1], { r: .0062 });
+  // motor de partida, embaixo da admissão
+  B.add(m.chapa, lathe([[0, -.08], [.026, -.08], [.031, -.075], [.032, .045], [.026, .055], [0, .055]], 24), [-.142, .0, -.128], ZD); B.add(m.chapa, cyl(.019, .019, .065, 18), [-.150, .048, -.15], ZD); B.add(m.ferro, rbox(.062, .09, .026, .01), [-.136, .014, -.198]); B.add(m.cobre, cyl(.0038, .0038, .012, 8), [-.154, .052, -.112], ZD);
+  // coxim do lado da correia
+  B.add(m.ferro, ext(polyR([[.085, -.03], [.10, .03], [.13, .015], [.175, -.03], [.175, -.044]], .008), .06, .003), [0, -.005, .02]); B.add(m.borr, cyl(.028, .032, .028, 20), [.158, -.062, .02]);
+  // vareta de nível
+  B.add(m.aco, tubo([[.098, -.045, -.17], [.115, .02, -.178], [.122, .16, -.186], [.128, .30, -.19]], .0032, 18, 6)); B.add(m.amar, tor(.010, .0021, 6, 16), [.128, .312, -.19], RY);
+
+  // caixa da correia dentada: chapa de trás, tampa de baixo, engrenagem e tensor
+  const ZB = .243, px = .050, py = .128, tx = -.052, ty = .150;
+  B.add(m.chapa, ext(polyR([[-.082, -.05], [.082, -.05], [.086, .08], [.078, .205], [-.078, .205], [-.086, .08]], .02), .004), [0, 0, .2195]);
+  B.add(m.acoEsc, cyl(.0295, .0295, .024, 22), [0, 0, ZB], ZD); B.add(m.aco, cyl(.035, .035, .002, 26), [0, 0, ZB - .0125], ZD);
+  B.add(m.aco, cyl(.026, .026, .022, 26), [tx, ty, ZB], ZD); B.add(m.acoEsc, cyl(.012, .012, .025, 16), [tx, ty, ZB], ZD); E.paraf(B, [tx, ty, ZB + .0125], [0, 0, 1], { r: .0075 }); B.add(m.aco, rbox(.016, .046, .003, .001), [tx - .012, ty - .026, ZB - .013], [0, 0, -.4]);
+  B.add(m.plast, ext(polyR([[-.084, -.054], [.084, -.054], [.086, .072], [-.086, .072]], .022), .036, .004), [0, 0, .240]); for (const s of [-1, 1]) for (const y of [-.036, .056]) E.paraf(B, [s * .070, y, .2585], [0, 0, 1], { r: .0058 });
+
+  // agulha do ponto
+  const PZ = .278, pz = .306, RP = .069, ma = 1.15; const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, ma - PI / 2)), fixa = B.sub([Math.cos(ma) * .084, Math.sin(ma) * .084, PZ - .002], q0);
+  fixa.add(m.zinco, box(.032, .012, .002), [0, .004, -.004]); fixa.add(m.zinco, box(.032, .002, .016), [0, .010, -.011]); for (let i = -3; i <= 3; i++) fixa.add(i ? m.escuro : m.branco, box(i ? .0014 : .0028, i ? .007 : .010, .001), [i * .0046, .002, -.0028]);
+
+  // cabeçote de alumínio
+  const h = E.peca('cabecote', [0, .26, 0]), PE = [Z(0) - .024, Z(1) + .024, Z(2) - .024, Z(3) + .024], yb = YD + .046, ye = YD + .026, vd = V(1, .42, 0), VP = [.0835, YD + .058];
+  h.add(m.alu, ext(polyR([[-.082, 0], [.080, 0], [.080, .046], [.070, .073], [-.072, .073], [-.082, .062]], .007), L - .004, .003), [0, YD + .002, 0]); h.add(m.acoEsc, box(.162, .002, L - .006), [0, YD + .001, 0]);
+  h.add(m.alu, ext((() => { const s = ret(.150, L - .008, .016); s.holes.push(new THREE.Path(ret(.122, L - .036, .01).getPoints().reverse())); return s; })(), .020, .002), [0, YD + .084, 0], RX); // berço do comando
+  for (let i = 0; i < 4; i++) {
+    h.add(m.alu, cyl(.0165, .020, .018, 18), [.0755, YD + .0545, Z(i)], { d: vd.toArray() }); h.add(m.escuro, lathe([[.041, 0], [.03, .001], [0, .001]], 24), [0, YD - .0008, Z(i)], { d: [0, -1, 0] });
+    h.add(m.alu, rbox(.014, .042, .044, .007), [-.080, yb, Z(i)]); h.add(m.escuro, cyl(.0165, .0165, .001, 18), [-.0872, yb, Z(i)], XD);
+    h.add(m.alu, rbox(.012, .036, .038, .007), [.080, ye, PE[i]]); h.add(m.escuro, cyl(.0145, .0145, .001, 18), [.0862, ye, PE[i]], XD);
+    for (const s of [-1, 1]) h.add(m.alu, rbox(.007, .036, .008, .002), [s * .081, YD + .026, Z(i) + s * .046 * (s > 0 ? 1 : -1)]);
+  }
+  for (let i = 0; i < 8; i++) { const z = Z(i >> 1) + (i % 2 ? -.021 : .021), mo = []; for (let k = 0; k <= 30; k++) mo.push([Math.cos(k / 30 * TAU * 3) * .0125, k / 30 * .022, Math.sin(k / 30 * TAU * 3) * .0125]); h.add(m.aco, tubo(mo, .0019, 30, 5), [-.016, YD + .073, z]); h.add(m.aco, cyl(.011, .0135, .004, 16), [-.016, YD + .097, z]); h.add(m.aco, cyl(.0065, .0065, .024, 10), [.030, YD + .084, z]); }
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) h.paraf([s * .050, YD + .075, [.186, .062, -.062, -.186][i]], [0, 1, 0], { r: .0078, mat: m.acoEsc });
+  // carcaça do termostato na ponta, virada para o radiador
+  h.add(m.aluEsc, rbox(.046, .046, .036, .012), [.074, YD + .040, .228]); h.add(m.aluEsc, lathe([[.021, 0], [.021, .006], [.0165, .012], [.0165, .040], [.018, .042], [.0165, .044]], 22), [.095, YD + .042, .230], XD);
+
+  // comando, balancins e engrenagem do comando
+  const b = E.peca('balancins', [0, .30, 0]), cs = b.sub([0, CY, 0]);
+  cs.add(m.aco, cyl(.0125, .0125, L + .012, 18), [0, 0, .006], ZD);
+  for (let i = 0; i < 8; i++) { const z = Z(i >> 1) + (i % 2 ? -.021 : .021), a = [0, 1, 3, 2][i >> 1] * PI / 2 + (i % 2 ? 1.9 : 0) + .6; const s = new THREE.Shape(); for (let k = 0; k <= 22; k++) { const t = k / 22 * TAU, r = .0155 + .0068 * Math.pow(Math.max(0, Math.cos(t)), 3); k ? s.lineTo(Math.cos(t) * r, Math.sin(t) * r) : s.moveTo(r, 0); } cs.add(m.usin, ext(s, .015, .0008, 1), [0, 0, z], [0, 0, a]);
+    b.add(m.aco, rbox(.064, .008, .015, .003), [.006, CY - .0215, z], [0, 0, .06]); b.add(m.usin, sph(.0065, 10, 6), [.030, CY - .021, z]); }
+  for (let i = 0; i < 5; i++) { const z = .186 - i * .093; cs.add(m.usin, cyl(.0165, .0165, .013, 20), [0, 0, z], ZD); b.add(m.aluEsc, rbox(.074, .017, .017, .004), [0, CY + .0125, z]); b.add(m.aluEsc, rbox(.120, .014, .016, .003), [0, CY - .016, z]); for (const s of [-1, 1]) b.paraf([s * .027, CY + .021, z], [0, 1, 0], { r: .0062, lista: i % 2 === 0 }); }
+  { const RC = .056; cs.add(m.acoEsc, ext(furo(furo(furo(furo(furo(new THREE.Shape(Array.from({ length: 88 }, (_, i) => { const a = i / 88 * TAU, r = RC - (i % 4 < 2 ? .0035 : 0); return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r); })), .030, 0, .011), .0093, .0285, .011), -.0243, .0176, .011), -.0243, -.0176, .011), .0093, -.0285, .011), .021), [0, 0, ZB]);
+    cs.add(m.aco, cyl(.016, .016, .025, 20), [0, 0, ZB], ZD); E.paraf(cs, [0, 0, ZB + .0125], [0, 0, 1], { r: .0095 }); cs.add(m.branco, box(.003, .007, .001), [0, .0475, ZB + .0108]); }
+  E.spin.push({ obj: cs.g, eixo: 'z', k: .5, peca: 'balancins' });
+
+  // tampa de válvulas de alumínio, nervurada
+  const t = E.peca('tampa_valv', [0, .44, 0]), yt = YD + .0955, Lt = L - .012;
+  t.add(m.borr, ext(ret(.150, Lt, .018), .004), [0, yt, 0], RX); t.add(m.alu, ext(ret(.153, Lt + .003, .018), .007, .002), [0, yt + .005, 0], RX);
+  t.add(m.alu, ext(polyR([[-.068, 0, .001], [.068, 0, .001], [.066, .036], [.048, .058], [-.048, .058], [-.066, .036]], .014), Lt - .012, .008, 5, 3), [0, yt + .006, 0]);
+  for (let i = 0; i < 5; i++) t.add(m.alu, rbox(.007, .006, .235, .0025), [-.032 + i * .016, yt + .0655, -.052]); t.add(m.alu, ext(ret(.094, .262, .010), .004, .0015), [0, yt + .064, -.052], RX);
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) t.add(m.alu, rbox(.006, .026, .006, .002), [s * .0675, yt + .024, .16 - i * .04]);
+  t.add(m.plast, lathe([[.020, 0], [.020, .010], [.025, .011], [.027, .015], [.027, .024], [.023, .028], [0, .029]], 28), [0, yt + .063, .135]); for (let i = 0; i < 2; i++) t.add(m.plast, rbox(.046, .007, .008, .003), [0, yt + .0935, .135], [0, i * PI / 2 + .3, 0]);
+  t.add(m.alu, cyl(.0095, .011, .03, 16), [-.060, yt + .052, -.165], { d: [-1, .5, 0] });
+  for (const s of [-1, 1]) for (const z of [-.175, 0, .175]) t.paraf([s * .0705, yt + .009, z * .99], [0, 1, 0], { r: .0062 });
+
+  // velas inclinadas, do lado do escape
+  for (let i = 0; i < 4; i++) E.vela(i + 1, [VP[0], VP[1], Z(i)], vd.toArray()); const plug = i => ({ p: [VP[0], VP[1], Z(i - 1)], d: vd.toArray() });
+
+  // filtro de óleo deitado, virado para o radiador
+  { const f = E.peca('filtro_oleo', [.2, -.08, 0]), fz = .150, d = V(1, -.30, 0).normalize(), q = quatDir(d), a = k => V(.106, .012, fz).addScaledVector(d, k); B.add(m.aluEsc, rbox(.05, .062, .078, .01), [.088, .014, fz]);
+    f.add(m.borr, cyl(.034, .034, .004, 28), a(.0), q); f.add(m.filtroOl, lathe([[0, .001], [.03, .001], [.0405, .003], [.0405, .010], [.0385, .014], [.0385, .080], [.035, .089], [.019, .094], [0, .094]], 32), a(0), q); f.add(m.azul, cyl(.0388, .0388, .02, 32, true), a(.045), q); f.add(m.filtroOl, cyl(.013, .013, .008, 6), a(.097), q); f.fix(a(.094), d, 'rosca'); }
+
+  // bomba d'água tocada pela correia dentada
+  { const w = E.peca('bomba_agua', [.05, .02, .26]), e = w.sub([px, py, 0]); w.add(m.aluEsc, ext(polyR([[-.040, -.030], [.040, -.034], [.046, .012], [.026, .040], [-.026, .040], [-.046, .006]], .016), .010, .002), [px, py, .2270]); w.add(m.aluEsc, tubo([[px + .02, py - .012, .222], [px + .045, py - .022, .226], [px + .075, py - .03, .232]], .0185, 10, 16)); w.add(m.aluEsc, tor(.0185, .0018, 5, 18), [px + .073, py - .0295, .232], RY);
+    for (const [x, y] of [[-.033, -.018], [.033, -.024], [0, .032]]) w.paraf([px + x, py + y, .2325], [0, 0, 1], { r: .0062 });
+    e.add(m.acoEsc, cyl(.027, .027, .020, 22), [0, 0, ZB], ZD); e.add(m.aco, cyl(.030, .030, .0018, 26), [0, 0, ZB + .0105], ZD); e.add(m.aco, cyl(.009, .009, .024, 14), [0, 0, ZB], ZD); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; e.add(m.acoEsc, box(.004, .005, .019), [Math.cos(a) * .0278, Math.sin(a) * .0278, ZB], [0, 0, a]); } E.spin.push({ obj: e.g, eixo: 'z', k: 1.05, peca: 'bomba_agua' }); }
+
+  // alternador baixo, sob a admissão
+  const AX = -.180, AY = .062, AZ = .222; { const a = E.peca('alternador', [-.26, -.03, .1]);
+    a.add(m.alu, lathe([[0, -.050], [.03, -.050], [.048, -.043], [.057, -.03], [.059, -.012]], 32), [AX, AY, AZ], ZD); a.add(m.acoEsc, cyl(.0605, .0605, .024, 36), [AX, AY, AZ], ZD); a.add(m.alu, lathe([[.059, .012], [.057, .028], [.046, .041], [.02, .047], [0, .047]], 32), [AX, AY, AZ], ZD);
+    for (let i = 0; i < 12; i++) for (const s of [1, -1]) { const q = i / 12 * TAU; a.add(m.escuro, box(.020, .007, .003), [AX + Math.cos(q) * .041, AY + Math.sin(q) * .041, AZ + s * .0437], [0, 0, q]); }
+    a.add(m.alu, rbox(.028, .026, .03, .006), [AX + .018, AY - .063, AZ + .01]); a.add(m.alu, rbox(.028, .026, .03, .006), [AX - .006, AY + .064, AZ + .01]);
+    a.add(m.ferro, tubo([[AX - .006, AY + .067, AZ + .028], [AX + .05, AY + .072, AZ + .030], [-.094, AY + .050, AZ + .030]], .006, 12, 8)); B.add(m.ferro, rbox(.028, .03, .05, .005), [-.093, AY + .05, AZ + .002]); B.add(m.ferro, rbox(.085, .020, .028, .005), [-.125, AY - .065, AZ + .004]);
+    a.paraf([AX - .006, AY + .069, AZ + .032], [0, 0, 1], { r: .008 }); a.paraf([AX + .018, AY - .063, AZ + .026], [0, 0, 1], { r: .0084 }); a.paraf([-.096, AY + .051, AZ + .036], [0, 0, 1], { r: .0075 });
+    a.add(m.plast, rbox(.03, .02, .016, .003), [AX - .02, AY - .02, AZ - .054]); a.add(m.verm, tubo([[AX - .02, AY - .02, AZ - .06], [AX - .03, AY - .035, AZ - .085], [AX + .005, AY - .045, AZ - .15], [AX + .025, AY - .012, AZ - .28]], .0035, 14, 6));
+    const g = a.sub([AX, AY, 0]); g.add(m.aco, cyl(.047, .047, .003, 30), [0, 0, AZ + .056], ZD); for (let i = 0; i < 12; i++) { const q = i / 12 * TAU; g.add(m.aco, box(.022, .002, .010), [Math.cos(q) * .039, Math.sin(q) * .039, AZ + .062], [0, 0, q + .3]); }
+    g.add(m.aco, cyl(.0085, .0085, .055, 12), [0, 0, pz - .02], ZD); g.add(m.acoEsc, E.polia(a, .033, .018), [0, 0, pz], ZD); g.add(m.zinco, cyl(.012, .012, .012, 6), [0, 0, pz + .012], ZD); E.spin.push({ obj: g.g, eixo: 'z', k: 2.1, peca: 'alternador' }); }
+
+  // polia do virabrequim com roda fônica
+  const p = E.peca('polia', [0, -.02, .28]), ps = p.sub([0, 0, 0]);
+  ps.add(m.ferro, cyl(RP, RP, .022, 44), [0, 0, PZ], ZD); ps.add(m.borr, cyl(RP - .010, RP - .010, .0232, 36), [0, 0, PZ], ZD); ps.add(m.ferro, cyl(RP - .013, RP - .013, .025, 36), [0, 0, PZ], ZD); ps.add(m.acoEsc, E.polia(p, .0685, .020), [0, 0, pz], ZD); ps.add(m.zinco, cyl(.021, .021, .004, 22), [0, 0, pz + .004], ZD); ps.add(m.zinco, cyl(.0145, .0145, .013, 6), [0, 0, pz + .0115], ZD); p.fix([0, 0, pz + .018], [0, 0, 1], 'parafuso');
+  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .5, P = [Math.cos(a) * .037, Math.sin(a) * .037]; E.paraf(ps, [...P, pz + .002], [0, 0, 1], { r: .0065 }); p.fix([...P, pz + .008], [0, 0, 1], 'parafuso'); }
+  E.spin.push({ obj: ps.g, eixo: 'z', k: 1, peca: 'polia' }); const mk = ps.sub([Math.cos(ma) * (RP - .004), Math.sin(ma) * (RP - .004), PZ + .0115], q0); mk.add(m.branco, box(.003, .012, .0016)); mk.add(m.branco, box(.003, .0016, .022), [0, .0042, -.0115]);
+  for (let i = 0; i < 58; i++) { const a = ma + .9 - i / 60 * TAU; ps.add(m.acoEsc, box(.0065, .0037, .007), [Math.cos(a) * (RP + .0025), Math.sin(a) * (RP + .0025), PZ - .006], [0, 0, a]); }
+
+  // correias: em V do alternador, dentada e a capa de plástico
+  { const c = E.peca('correia', [0, .04, .3]); c.add(m.borr, correiaGeo([[0, 0, .0675], [AX, AY, .032]], pz, .0120, .0085));
+    c.add(m.borr, correiaGeo([[0, 0, .0345], [px, py, .0315], [0, CY, .0595], [tx, ty, .0275]], ZB, .0190, .0045));
+    const o = polyR([[-.086, .0735, .004], [.086, .0735, .004], [.088, .16], [.074, CY + .035], [.040, CY + .069], [-.040, CY + .069], [-.074, CY + .035], [-.088, .16]], .036);
+    c.add(m.plast, ext(o, .036, .006, 6, 3), [0, 0, .2435]); c.add(m.plast, ext(ret(.150, .010, .004), .008, .001), [0, .082, .262]);
+    c.add(m.plast, lathe([[.050, 0], [.050, .003], [.044, .0045], [.044, .002], [0, .002]], 34), [0, CY, .2615], ZD); c.add(m.plast, ext(polyR([[-.044, .10], [.044, .10], [.034, .245], [-.034, .245]], .014), .005, .002), [0, 0, .2625]); for (const s of [-1, 0, 1]) c.add(m.plast, rbox(.005, .11, .004, .0015), [s * .018, .172, .266]);
+    for (const [x, y] of [[-.074, .100], [.074, .100], [-.066, CY + .012], [.066, CY + .012]]) c.paraf([x, y, .262], [0, 0, 1], { r: .0062 }); c.fix([AX - .006, AY + .069, AZ + .032], [0, 0, 1], 'esticador'); }
+
+  // radiador na frente do carro (+X), de comprido, com mangueiras; ventoinha elétrica entre ele e o motor
+  const RXx = .50, W = .50, y0 = -.13, y1 = .25; { const r = E.peca('radiador', [.40, .08, 0]), g = r.sub([RXx, 0, 0], new THREE.Quaternion().setFromAxisAngle(UP, PI / 2)), yc = (y0 + y1) / 2;
+    for (const s of [-1, 1]) { g.add(m.plast, rbox(.046, y1 - y0 + .05, .054, .014), [s * (W / 2 + .018), yc, 0]); for (let i = 0; i < 8; i++) g.add(m.plast, box(.049, .005, .057), [s * (W / 2 + .018), y0 + .02 + i * .048, 0]); g.add(m.aluEsc, rbox(W, .012, .046, .002), [0, s > 0 ? y1 + .008 : y0 - .008, 0]); }
+    g.add(m.core, box(W - .002, y1 - y0, .034), [0, yc, 0]); g.add(m.plast, lathe([[0, .020], [.024, .020], [.026, .016], [.026, .004], [.018, 0], [.018, -.02]], 22), [-(W / 2 + .018), y1 + .035, 0]);
+    for (const s of [-1, 1]) for (const y of [y0 + .05, y1 - .05]) { const z = s * (W / 2 + .052); r.add(m.chapa, rbox(.004, .032, .032, .001), [RXx - .006, y, z]); r.paraf([RXx - .009, y, z], [-1, 0, 0], { r: .0075 }); }
+    const mg = (pts, rr) => { r.add(m.borr, tubo(pts, rr, 30, 14)); for (const [a, bb] of [[pts[0], pts[1]], [pts[pts.length - 1], pts[pts.length - 2]]]) { const d = v(bb).sub(v(a)).normalize(); r.add(m.aco, cyl(rr + .0018, rr + .0018, .009, 20), v(a).addScaledVector(d, .013), { d: d.toArray() }); } };
+    mg([[.118, YD + .042, .230], [.16, YD + .044, .232], [.24, YD + .040, .262], [.36, YD + .015, .278], [RXx - .045, y1 - .03, .272], [RXx - .016, y1 - .034, W / 2 + .018]], .0195);
+    mg([[px + .070, py - .029, .232], [px + .11, py - .036, .240], [.24, .05, .285], [.33, -.045, .292], [RXx - .06, y0 + .045, .278], [RXx - .016, y0 + .04, W / 2 + .018]], .0205); }
+  { const f = E.peca('ventoinha', [-.02, .36, 0]), qX = new THREE.Quaternion().setFromAxisAngle(UP, -PI / 2), FZ = -.03, FY = .06, X = RXx - .052, g0 = f.sub([X, FY, FZ], qX), RF = .148; // eixo local z aponta para o motor
+    const sh = ret(.36, .345, .03); furo(sh, 0, 0, RF + .008); g0.add(m.plast, ext(sh, .005, .001), [0, 0, -.014]); g0.add(m.plast, lathe([[RF + .012, -.016], [RF + .012, .012], [RF + .007, .012], [RF + .007, -.016]], 44), [0, 0, 0], ZD);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + PI / 4; const br = rbox(RF - .03, .010, .006, .002); br.translate((RF + .04) / 2, 0, .013); br.rotateZ(a); g0.add(m.plast, br); }
+    g0.add(m.aco, lathe([[0, .050], [.024, .050], [.031, .045], [.0325, .010], [.036, .009], [.036, .005], [0, .005]], 28), [0, 0, 0], ZD); g0.add(m.plast, rbox(.02, .014, .016, .003), [0, -.034, .03]);
+    const g = g0.sub([0, 0, 0]); g.add(m.plast, lathe([[0, .006], [.034, .005], [.040, 0], [.041, -.016], [.037, -.016], [.036, -.002]], 30), [0, 0, 0], ZD);
+    for (let i = 0; i < 6; i++) { const bl = ext(polyR([[.034, -.020], [RF * .7, -.034], [RF, -.030], [RF, .020], [RF * .7, .026], [.034, .016]], .012), .003, 0, 3); bl.rotateX(.42); bl.rotateZ(i / 6 * TAU + [0, .06, -.04, .05, -.05, .03][i]); g.add(m.plast, bl, [0, 0, -.006]); }
+    for (const a of [-1, 1]) for (const c of [-1, 1]) f.paraf([X + .010, FY + c * .160, FZ + a * .168], [-1, 0, 0], { r: .0068 }); f.add(m.plast, tubo([[X - .03, FY - .040, FZ], [X - .034, FY - .075, FZ - .01], [X - .014, FY - .14, FZ - .06], [X - .010, FY - .16, FZ - .13]], .004, 14, 7));
+    E.spin.push({ obj: g.g, eixo: 'z', k: .8, peca: 'ventoinha' }); }
+
+  // coletor de escape 4 em 2 em 1, descendo na frente e passando por baixo para trás do carro
+  { const x = E.peca('escapamento', [.24, -.12, 0]), CX = .165, tz = [-.012, -.052, -.012, -.052], jy = .085;
+    PE.forEach((z, i) => { const o = i === 0 || i === 3, k = o ? .152 : .138, za = o ? -.004 : -.040; x.add(m.escape, ext(ret(.040, .046, .010), .008, .0015), [.0905, ye, z], RY); x.add(m.escape, tubo([[.092, ye, z], [.118, ye - .004, z], [k, ye - .028, z * .94 + za * .06], [CX - .004 + (o ? .006 : -.010), ye - .075, z * .55 + za * .45], [CX, jy + .02, za], [CX, jy - .03, -.022]], .0178, 26, 13)); x.add(m.aco, rbox(.004, .026, .020, .001), [.0965, ye - .001, z + (i % 2 ? .0275 : -.0275)]); x.paraf([.0985, ye - .001, z + (i % 2 ? .0275 : -.0275)], [1, 0, 0], { r: .007, mat: m.latao }); });
+    x.add(m.escape, lathe([[.028, .034], [.034, .012], [.029, -.022], [.026, -.045]], 24), [CX, jy - .02, -.022], null, [1, 1, 1.25]); x.add(m.escape, ext(ret(.094, .060, .02), .010, .002), [CX, jy - .066, -.022], [-PI / 2, 0, PI / 2]); x.add(m.escape, ext(ret(.094, .060, .02), .008, .002), [CX, jy - .077, -.022], [-PI / 2, 0, PI / 2]);
+    for (const e of [-.036, .036]) x.paraf([CX, jy - .081, -.022 + e], [0, -1, 0], { r: .0076, mat: m.latao });
+    x.add(m.ferro, tubo([[CX, jy - .078, -.022], [CX, jy - .15, -.022], [CX - .012, -.155, -.024], [CX - .06, -.200, -.030], [CX - .16, -.207, -.040], [-.12, -.207, -.05], [-.30, -.205, -.05]], .0225, 44, 16)); x.add(m.escuro, cyl(.021, .021, .002, 18), [-.2995, -.205, -.05], XD);
+    x.add(m.aluEsc, tor(.0235, .003, 5, 22), [-.22, -.2065, -.05], RY);
+    const so = E.peca('sonda', [.18, -.02, 0]), o = V(CX + .018, -.052, -.024), d = V(1, .35, 0).normalize(), a = k => o.clone().addScaledVector(d, k), q = quatDir(d); so.add(m.aco, cyl(.009, .009, .014, 16), a(-.002), q); so.add(m.aco, cyl(.0125, .0125, .009, 6), a(.009), q); so.add(m.aco, cyl(.0085, .0085, .030, 16), a(.028), q); so.add(m.aco, cyl(.006, .0085, .014, 14), a(.049), q); so.add(m.borr, tubo([a(.052), a(.072), a(.080).add(V(0, .03, -.03)), a(.06).add(V(0, .08, -.10))], .0042, 16, 7)); so.fix(a(.010), d, 'sensor'); }
+
+  /* ------- injeção multiponto (lado -X) ------- */
+  const co = E.peca('coletor', [-.26, .2, 0]), XM = x => .0145 - x, XP = XM(.285), YPl = yb + .052;
+  co.add(m.alu, rbox(.008, .034, .345, .002), [-.0895, yb, 0]);
+  for (let i = 0; i < 4; i++) { const z = Z(i), T = (x, y) => [XM(x), yb + y, z];
+    co.add(m.alu, tubo([T(.102, 0), T(.127, .002), T(.158, .022), T(.173, .072), T(.184, .130), T(.216, .172), T(.262, .177), T(.302, .150), T(.313, .108), T(.303, .068)], .0212, 25, 14)); co.add(m.alu, ext(ret(.068, .050, .012), .010, .0015), [-.0915, yb, z], RY); co.add(m.alu, cyl(.0135, .015, .03, 16), [XM(.152), yb + .046, z], { d: [.55, 1, 0] }); co.add(m.alu, cyl(.0242, .0242, .006, 18, true), [XM(.312), yb + .100, z]);
+    for (const e of [-1, 1]) co.paraf([-.0975, yb + e * .0, z + e * .0272], [-1, 0, 0], { r: .0068, lista: true }); }
+  const PX = XP - .012; co.add(m.alu, lathe([[0, -.195], [.03, -.193], [.045, -.18], [.048, -.162], [.048, .150], [.045, .168], [.034, .180], [0, .182]], 28), [PX, YPl - .01, 0], ZD, [1.05, 1, .95]);
+  for (let i = 0; i < 3; i++) { co.add(m.alu, tor(.0485, .0018, 4, 22), [PX, YPl - .01, -.093 + i * .093]); co.add(m.alu, rbox(.050, .012, .058, .004), [XM(.24), yb + .160, Z(i) - .0465]); }
+  co.add(m.alu, rbox(.006, .018, .30, .003), [XM(.219), yb + .166, 0]); for (const z of [-.12, .12]) co.add(m.aluEsc, rbox(.016, .200, .012, .004), [-.170, yb - .030, z], [0, 0, .87]);
+  co.add(m.alu, cyl(.034, .036, .03, 26), [PX, YPl - .01, .178], ZD); co.add(m.alu, ext(ret(.076, .076, .014), .008, .001), [PX, YPl - .01, .194]);
+  co.add(m.borr, tubo([[PX + .02, YPl + .032, -.16], [PX + .05, YPl + .10, -.17], [-.13, yt + .075, -.168], [-.070, yt + .057, -.165]], .0072, 20, 9));
+  // corpo de borboleta, TPS e atuador
+  const TX = PX, TY = YPl - .01, TZ = .198, cb = E.peca('corpo_borb', [-.1, .12, .22]);
+  cb.add(m.borr, ext(ret(.076, .076, .014), .002), [TX, TY, TZ + .001]); cb.add(m.alu, ext(furo(ret(.076, .076, .014), 0, 0, .029), .009, .001), [TX, TY, TZ + .0065]); cb.add(m.alu, lathe([[.0285, 0], [.0285, .055], [.034, .055], [.034, .05], [.032, .046], [.036, .03], [.036, 0]], 32), [TX, TY, TZ + .01], ZD);
+  cb.add(m.latao, cyl(.0284, .0284, .0014, 26), [TX, TY, TZ + .032], { d: [0, .22, 1] }); cb.add(m.aco, cyl(.004, .004, .094, 10), [TX, TY, TZ + .032]); cb.add(m.alu, cyl(.011, .012, .086, 16), [TX, TY, TZ + .032]); cb.add(m.zinco, ext(polyR([[-.02, -.012], [.022, -.012], [.022, .006], [0, .022], [-.02, .014]], .006), .004), [TX, TY + .048, TZ + .032], RX);
+  cb.add(m.aco, tubo([[TX - .015, TY + .049, TZ + .025], [TX - .030, TY + .056, TZ - .02], [TX - .062, TY + .060, TZ - .12], [TX - .070, TY + .050, TZ - .26]], .003, 18, 6)); cb.add(m.alu, rbox(.03, .03, .036, .006), [TX - .044, TY + .005, TZ + .03]); for (const s of [-1, 1]) for (const e of [-1, 1]) cb.paraf([TX + s * .030, TY + e * .030, TZ + .011], [0, 0, 1], { r: .0066 });
+  const tps = E.peca('tps', [-.02, -.16, .1]); tps.add(m.plast, ext(ret(.05, .032, .01), .014, .002), [TX, TY - .052, TZ + .032], RX); tps.add(m.plast, cyl(.015, .015, .01, 22), [TX, TY - .062, TZ + .032]); tps.add(m.plast, rbox(.022, .013, .03, .003), [TX, TY - .055, TZ + .058]); for (const e of [-1, 1]) tps.paraf([TX + e * .019, TY - .059, TZ + .032], [0, -1, 0], { r: .0042, mat: m.aco }); tps.add(m.plast, tubo([[TX, TY - .055, TZ + .07], [TX - .002, TY - .060, TZ + .084], [TX - .035, TY - .085, TZ + .065], [TX - .055, TY - .095, TZ - .02]], .0038, 16, 7));
+  const at = E.peca('atuador_ml', [-.2, 0, .08]), MX = { d: [-1, 0, 0] }; at.add(m.aco, lathe([[0, 0], [.013, 0], [.015, .003], [.015, .036], [.012, .04], [0, .04]], 22), [TX - .058, TY + .006, TZ + .03], MX); at.add(m.plast, rbox(.018, .02, .024, .004), [TX - .106, TY + .006, TZ + .03]); at.add(m.zinco, rbox(.004, .05, .022, .001), [TX - .061, TY + .006, TZ + .03]); for (const e of [-1, 1]) at.paraf([TX - .063, TY + .006 + e * .019, TZ + .03], [-1, 0, 0], { r: .0048, mat: m.aco }); at.add(m.plast, tubo([[TX - .11, TY + .006, TZ + .016], [TX - .112, TY + .004, TZ - .02], [TX - .08, TY - .03, TZ - .07]], .0038, 12, 7));
+  // flauta e bicos
+  const FX = XM(.1255), FY = yb + .1, fl = E.peca('flauta', [.02, .22, .02]); fl.add(m.aco, ext(ret(.02, .02, .005), .365, .002), [FX, FY, 0]); for (let i = 0; i < 4; i++) fl.add(m.aco, cyl(.0105, .0105, .018, 18), [FX - .004, FY - .009, Z(i)], { d: [.55, 1, 0] });
+  for (const z of [.093, -.093]) { fl.add(m.zinco, rbox(.03, .003, .02, .001), [FX - .02, FY + .008, z]); fl.paraf([FX - .028, FY + .01, z], [0, 1, 0], { r: .0066 }); fl.add(m.aluEsc, cyl(.006, .006, .05, 10), [FX - .028, FY - .018, z]); }
+  fl.add(m.zinco, lathe([[0, 0], [.017, 0], [.019, .004], [.019, .02], [.022, .021], [.022, .024], [.016, .034], [.005, .036], [.004, .046], [0, .046]], 24), [FX, FY + .008, -.166]); fl.add(m.borr, tubo([[FX, FY, -.182], [FX, FY + .002, -.205], [FX - .012, FY - .03, -.222], [FX - .030, FY - .09, -.225], [FX - .035, FY - .15, -.215]], .0062, 18, 8)); fl.add(m.borr, tubo([[FX - .014, FY + .02, -.166], [FX - .034, FY + .02, -.180], [FX - .036, FY, -.215], [FX - .045, FY - .09, -.235]], .0054, 14, 8));
+  const di = V(.55, 1, 0).normalize();
+  for (let i = 0; i < 4; i++) { const o = V(XM(.1462), yb + .056, Z(i)), s = E.peca('bico' + (i + 1), [.06, .16, 0]), q = quatDir(di), a = k => o.clone().addScaledVector(di, k);
+    s.add(m.borr, tor(.0075, .0022, 6, 16).rotateX(PI / 2), a(.002), q); s.add(m.aco, cyl(.0075, .006, .014, 16), a(-.002), q); s.add(m.verde, lathe([[.0075, .004], [.0105, .006], [.0105, .022], [.007, .025], [.007, .032], [0, .032]], 18), o, q); s.add(m.borr, tor(.0072, .0018, 6, 16).rotateX(PI / 2), a(.032), q); s.add(m.plast, rbox(.016, .013, .013, .003), a(.018).add(V(-.014, .004, 0)), q); s.add(m.plast, tubo([a(.018).add(V(-.020, .006, 0)), a(.018).add(V(-.030, .008, -.006)), a(.018).add(V(-.030, .002, -.030))], .0028, 8, 6)); s.fix(a(.024), di, 'encaixe'); }
+
+  // bobina dupla na ponta do cabeçote, do lado do volante; centelha perdida: 1-4 e 2-3
+  const BZ = -.252, BY = YD + .070, bo = E.peca('bobina', [0, .10, -.22]), tb = {}; bo.add(m.aluEsc, rbox(.128, .062, .008, .003), [.012, BY - .012, -.2185]); bo.add(m.baq, rbox(.128, .052, .046, .007), [.012, BY, BZ]); bo.add(m.acoEsc, rbox(.104, .014, .052, .002), [.012, BY - .006, BZ]);
+  [1, 4, 2, 3].forEach((n, i) => { const x = .060 - i * .032; bo.add(m.baq, lathe([[.0105, 0], [.009, .012], [.0082, .026], [.004, .026], [.004, .02], [0, .02]], 16), [x, BY + .024, BZ]); bo.add(m.latao, cyl(.0038, .0038, .001, 10), [x, BY + .0455, BZ]); tb[n] = { p: [x, BY + .050, BZ], d: [0, 1, 0] }; });
+  for (const s of [-1, 1]) for (const e of [-1, 1]) bo.paraf([.012 + s * .056, BY - .012 + e * .024 - (e > 0 ? .038 : 0) + .012, BZ - .0225], [0, 0, -1], { r: .0060 }); bo.add(m.plast, rbox(.036, .018, .022, .004), [-.018, BY - .010, BZ - .032]); bo.add(m.plast, tubo([[-.018, BY - .012, BZ - .044], [-.022, BY - .022, BZ - .058], [-.06, BY - .04, BZ - .04], [-.105, BY - .07, BZ + .02]], .0045, 14, 7));
+  const yc = [0, .372, .358, .344, .331]; for (let i = 1; i <= 4; i++) { const z = Z(i - 1), x = .098 + (4 - i) * .0015; E.cabo(i, tb[i], [[Math.max(tb[i].p[0], .03) + .03, BY + .098 + (4 - i) * .008, BZ + .012], [x, yc[i], -.196], ...(z > -.1 ? [[x, yc[i], (z - .19) / 2]] : []), [x + .004, yc[i] - .004, z - .034], [.142, .331, z - .004]], plug(i)); }
+  for (const z of [-.0465, .0465]) { t.add(m.plast, rbox(.040, .006, .007, .002), [.084, yt + .048, z]); t.add(m.plast, rbox(.007, .052, .007, .002), [.1035, .350, z]); }
+
+  // sensores
+  const st = E.peca('sensor_temp', [.03, .14, .12]); { const o = V(.070, YD + .062, .230), d = V(.1, 1, .25).normalize(), q = quatDir(d), a = k => o.clone().addScaledVector(d, k); st.add(m.latao, cyl(.007, .007, .014, 14), a(.002), q); st.add(m.latao, cyl(.0105, .0105, .009, 6), a(.011), q); st.add(m.azul, rbox(.016, .022, .016, .003), a(.026), q); st.add(m.plast, tubo([a(.036), a(.046), a(.050).add(V(.018, 0, -.012)), a(.036).add(V(.030, -.004, -.05))], .0034, 12, 7)); st.fix(a(.012), d, 'sensor'); }
+  const sr = E.peca('sensor_rot', [.16, .06, .1]); { const a = .12, c = Math.cos(a), s = Math.sin(a), zz = PZ - .006, P = r => [c * r, s * r, zz]; sr.add(m.plast, cyl(.008, .008, .032, 18), P(RP + .024), { d: [c, s, 0] }); sr.add(m.plast, rbox(.022, .024, .020, .004), P(RP + .046), [0, 0, a]); sr.add(m.aco, cyl(.004, .004, .002, 12), P(RP + .0076), { d: [c, s, 0] }); sr.add(m.zinco, rbox(.006, .044, .015, .001), [c * (RP + .031) - s * .012, s * (RP + .031) + c * .012, zz], [0, 0, a]);
+    sr.paraf([c * (RP + .034) - s * .025, s * (RP + .034) + c * .025, zz], [c, s, 0], { r: .0058 }); sr.add(m.plast, tubo([P(RP + .056), P(RP + .070), [.150, .030, .25], [.122, .055, .20]], .0038, 14, 7)); B.add(m.aluEsc, rbox(.012, .02, .046, .003), [c * (RP + .026) - s * .025, s * (RP + .026) + c * .025, .256]); }
+
+  // tubo sanfonado, medidor de ar e caixa do filtro
+  const ta = E.peca('tubo_ar', [-.06, .22, .12]), cv = curva([[TX, TY, TZ + .058], [TX, TY + .001, TZ + .085], [TX - .006, TY + .014, TZ + .118], [TX - .030, TY + .026, TZ + .140], [TX - .070, TY + .020, TZ + .128], [TX - .080, TY + .006, TZ + .098]]);
+  { const g = new THREE.TubeGeometry(cv, 48, 1, 14, false), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i <= 48; i++) { const r = .035 + (i > 6 && i < 42 && i % 3 < 1 ? .005 : 0), c = cv.getPointAt(i / 48); for (let j = 0; j <= 14; j++) { const k = i * 15 + j; p.setXYZ(k, c.x + n.getX(k) * r, c.y + n.getY(k) * r, c.z + n.getZ(k) * r); } } g.computeVertexNormals(); ta.add(m.borr, g); for (const t of [.03, .97]) { const c = cv.getPointAt(t), d = cv.getTangentAt(t); ta.add(m.aco, cyl(.0365, .0365, .009, 30), c, { d: d.toArray() }); ta.paraf(c.clone().add(V(0, .039, 0)), [0, 1, 0], { r: .006, mat: m.aco }); } }
+  const e1 = cv.getPointAt(1), d1 = cv.getTangentAt(1), dm = V(d1.x, d1.y * .6, d1.z).normalize(), qm = quatDir(dm), am = k => e1.clone().addScaledVector(dm, k), sx = p => V(...p).applyQuaternion(qm);
+  const md = E.peca('medidor_ar', [-.16, .16, 0]); md.add(m.aluEsc, lathe([[.032, -.016], [.0352, -.016], [.0352, .008], [.039, .01], [.039, .062], [.034, .064], [.034, .078], [.031, .078]], 32), am(0), qm); md.add(m.plast, rbox(.03, .05, .038, .005), am(.036).add(V(0, .047, 0)), qm); md.add(m.plast, rbox(.02, .022, .022, .004), am(.036).add(V(-.022, .052, 0)), qm); md.add(m.plast, tubo([am(.036).add(V(-.032, .052, 0)), am(.036).add(V(-.05, .05, 0)), am(.05).add(V(-.05, .03, -.03))], .0045, 10, 7));
+  const e2 = am(.078); md.add(m.aluEsc, ext(furo(ret(.09, .09, .012), 0, 0, .031), .006), e2, qm.clone().multiply(quatDir([0, 0, 1]))); for (const a of [-1, 1]) for (const c of [-1, 1]) md.paraf(sx([a * .036, -.0035, c * .036]).add(e2), dm.clone().negate(), { r: .0058, mat: m.aco });
+  const f = E.peca('filtro', [-.3, .06, 0]), cf = am(.081 + .065), fb = (mt, x, y, z, a, b2, c, r) => f.add(mt, rbox(a, b2, c, r), sx([x, y, z]).add(cf), qm);
+  fb(m.plast, 0, -.036, 0, .15, .056, .19, .016); fb(m.plast, 0, .03, 0, .154, .06, .194, .016); fb(m.papel, 0, -.004, 0, .15, .01, .19, .003); fb(m.plast, 0, .004, 0, .166, .006, .206, .003); fb(m.plast, 0, -.01, 0, .166, .005, .206, .002); for (let i = -2; i <= 2; i++) fb(m.plast, 0, .036, i * .034, .158, .05, .006, .002);
+  for (const a of [-1, 1]) for (const c of [-1, 1]) { const o = sx([a * .083, -.003, c * .055]).add(cf); f.add(m.aco, rbox(.004, .034, .018, .001), o, qm); f.fix(o, sx([a, 0, 0]), 'grampo'); }
+
+  E.hits = () => comuns(E); return E.fim({ mark: { polia: mk.g, fixa: fixa.g } });
+}
+
+export function buildEngine(tipo) { return tipo === 'boxer' ? boxer() : tipo === 'quatro' ? quatroLinha() : seisLinha(tipo === 'injet'); }
 
 /* ================= INFORMAÇÕES ================= */
 const LISTA = {
   boxer: 'filtro carburador coletor distribuidor tampa_dist rotor bobina vela1 vela2 vela3 vela4 cabo1 cabo2 cabo3 cabo4 correia dinamo polia capela bomba_comb tampa_valv_d tampa_valv_e balancim_d balancim_e cabecote_d cabecote_e escapamento platinado condensador'.split(' '),
   seis: 'filtro carburador coletor distribuidor tampa_dist rotor bobina vela1 vela2 vela3 vela4 vela5 vela6 cabo1 cabo2 cabo3 cabo4 cabo5 cabo6 correia alternador ventoinha polia bomba_comb bomba_agua tampa_valv balancins cabecote escapamento platinado condensador radiador filtro_oleo'.split(' '),
   injet: 'tubo_ar filtro corpo_borb tps atuador_ml coletor flauta bico1 bico2 bico3 bico4 bico5 bico6 bobina vela1 vela2 vela3 vela4 vela5 vela6 cabo1 cabo2 cabo3 cabo4 cabo5 cabo6 correia alternador ventoinha polia sensor_temp sensor_rot sonda bomba_agua tampa_valv balancins cabecote escapamento radiador filtro_oleo medidor_ar'.split(' '),
+  quatro: 'tubo_ar filtro corpo_borb tps atuador_ml coletor flauta bico1 bico2 bico3 bico4 bobina vela1 vela2 vela3 vela4 cabo1 cabo2 cabo3 cabo4 correia alternador ventoinha polia sensor_temp sensor_rot sonda bomba_agua tampa_valv balancins cabecote escapamento radiador filtro_oleo medidor_ar'.split(' '),
 };
 export const PECAS = LISTA;
-export const ORDEM = { boxer: [1, 4, 3, 2], seis: [1, 5, 3, 6, 2, 4], injet: [1, 5, 3, 6, 2, 4] };
-const vs = (p, n) => Array.from({ length: n }, (_, i) => p + (i + 1)), C4 = vs('cabo', 4), C6 = vs('cabo', 6), V6 = vs('vela', 6);
+export const ORDEM = { boxer: [1, 4, 3, 2], seis: [1, 5, 3, 6, 2, 4], injet: [1, 5, 3, 6, 2, 4], quatro: [1, 3, 4, 2] };
+const vs = (p, n) => Array.from({ length: n }, (_, i) => p + (i + 1)), C4 = vs('cabo', 4), C6 = vs('cabo', 6), V6 = vs('vela', 6), V4 = vs('vela', 4);
 // '#' = mesmo número da peça
 const D = {
-  filtro: ['Filtro de ar', 'Segura a poeira antes que ela entre no motor.', { boxer: [], seis: [], injet: ['medidor_ar'] }],
+  filtro: ['Filtro de ar', 'Segura a poeira antes que ela entre no motor.', { boxer: [], seis: [], injet: ['medidor_ar'], quatro: ['medidor_ar'] }],
   carburador: ['Carburador', 'Mistura ar e combustível na proporção certa.', { boxer: ['filtro'], seis: ['filtro'] }],
-  coletor: ['Coletor de admissão', 'Leva a mistura (ou o ar) até cada cilindro.', { boxer: ['carburador', 'dinamo', 'escapamento'], seis: ['carburador'], injet: ['corpo_borb', 'flauta', ...vs('bico', 6)] }],
+  coletor: ['Coletor de admissão', 'Leva a mistura (ou o ar) até cada cilindro.', { boxer: ['carburador', 'dinamo', 'escapamento'], seis: ['carburador'], injet: ['corpo_borb', 'flauta', ...vs('bico', 6)], quatro: ['corpo_borb', 'flauta', ...vs('bico', 4)] }],
   distribuidor: ['Distribuidor', 'Manda a centelha para o cilindro da vez e define o ponto.', { boxer: ['tampa_dist'], seis: ['tampa_dist'] }],
   tampa_dist: ['Tampa do distribuidor', 'Recebe a alta tensão da bobina e reparte entre os cabos.', { boxer: C4, seis: C6 }],
   rotor: ['Rotor do distribuidor', 'Gira dentro da tampa e aponta a centelha para cada borne.', { boxer: ['tampa_dist'], seis: ['tampa_dist'] }],
   platinado: ['Platinado', 'Abre e fecha o primário da bobina; a folga define a centelha.', { boxer: ['rotor'], seis: ['rotor'] }],
   condensador: ['Condensador', 'Evita que o platinado queime e reforça a centelha.', { boxer: [], seis: ['rotor'] }],
-  bobina: ['Bobina de ignição', 'Transforma a tensão da bateria em alta tensão para as velas.', { boxer: ['tampa_dist'], seis: ['tampa_dist'], injet: C6 }],
-  vela: ['Vela de ignição', 'Solta a faísca que queima a mistura.', { boxer: ['cabo#'], seis: ['cabo#'], injet: ['cabo#'] }],
-  cabo: ['Cabo de vela', 'Leva a alta tensão até a vela.', { boxer: [], seis: [], injet: [] }],
-  correia: ['Correia', 'Toca o gerador e a refrigeração a partir do virabrequim.', { boxer: [], seis: [], injet: [] }],
+  bobina: ['Bobina de ignição', 'Transforma a tensão da bateria em alta tensão para as velas.', { boxer: ['tampa_dist'], seis: ['tampa_dist'], injet: C6, quatro: C4 }],
+  vela: ['Vela de ignição', 'Solta a faísca que queima a mistura.', { boxer: ['cabo#'], seis: ['cabo#'], injet: ['cabo#'], quatro: ['cabo#'] }],
+  cabo: ['Cabo de vela', 'Leva a alta tensão até a vela.', { boxer: [], seis: [], injet: [], quatro: [] }],
+  correia: ['Correia', 'Toca o gerador e a refrigeração a partir do virabrequim.', { boxer: [], seis: [], injet: [], quatro: [] }],
   dinamo: ['Dínamo com ventoinha', 'Gera eletricidade e gira a ventoinha que refrigera o motor.', { boxer: ['correia', 'capela'] }],
-  alternador: ['Alternador', 'Carrega a bateria com o motor funcionando.', { seis: ['correia'], injet: ['correia'] }],
-  ventoinha: ['Hélice do radiador', 'Puxa ar pelo radiador em baixa velocidade.', { seis: ['radiador'], injet: ['radiador'] }],
-  polia: ['Polia do virabrequim', 'Move a correia e traz a marca do ponto.', { boxer: ['correia'], seis: ['correia', 'radiador'], injet: ['correia', 'radiador'] }],
+  alternador: ['Alternador', 'Carrega a bateria com o motor funcionando.', { seis: ['correia'], injet: ['correia'], quatro: ['correia'] }],
+  ventoinha: ['Hélice do radiador', 'Puxa ar pelo radiador em baixa velocidade.', { seis: ['radiador'], injet: ['radiador'], quatro: [] }],
+  polia: ['Polia do virabrequim', 'Move a correia e traz a marca do ponto.', { boxer: ['correia'], seis: ['correia', 'radiador'], injet: ['correia', 'radiador'], quatro: ['correia'] }],
   capela: ['Capela da ventoinha', 'Direciona o ar da ventoinha para cilindros e cabeçotes.', { boxer: ['filtro', 'carburador', 'bobina', 'correia', ...C4] }],
   bomba_comb: ['Bomba de combustível', 'Puxa o combustível do tanque, movida pelo próprio motor.', { boxer: ['filtro'], seis: [] }],
-  bomba_agua: ["Bomba d'água", "Faz a água circular entre o bloco e o radiador.", { seis: ['correia', 'ventoinha'], injet: ['correia', 'ventoinha'] }],
-  tampa_valv: ['Tampa de válvulas', 'Fecha o cabeçote e segura o óleo dos balancins.', { seis: ['filtro'], injet: [] }],
+  bomba_agua: ["Bomba d'água", "Faz a água circular entre o bloco e o radiador.", { seis: ['correia', 'ventoinha'], injet: ['correia', 'ventoinha'], quatro: ['correia', 'radiador'] }],
+  tampa_valv: ['Tampa de válvulas', 'Fecha o cabeçote e segura o óleo dos balancins.', { seis: ['filtro'], injet: [], quatro: [] }],
   tampa_valv_d: ['Tampa de válvulas direita', 'Fecha o cabeçote dos cilindros 1 e 2; presa por grampo de arame.', { boxer: [] }],
   tampa_valv_e: ['Tampa de válvulas esquerda', 'Fecha o cabeçote dos cilindros 3 e 4; presa por grampo de arame.', { boxer: [] }],
-  balancins: ['Balancins', 'Transmitem o movimento das varetas para as válvulas.', { seis: ['tampa_valv'], injet: ['tampa_valv'] }],
+  balancins: ['Balancins', 'Transmitem o movimento das varetas para as válvulas.', { seis: ['tampa_valv'], injet: ['tampa_valv'], quatro: ['tampa_valv', 'correia'] }],
   balancim_d: ['Eixo de balancins direito', 'Abre as válvulas dos cilindros 1 e 2.', { boxer: ['tampa_valv_d'] }],
   balancim_e: ['Eixo de balancins esquerdo', 'Abre as válvulas dos cilindros 3 e 4.', { boxer: ['tampa_valv_e'] }],
-  cabecote: ['Cabeçote', 'Fecha os cilindros e abriga válvulas e velas.', { seis: ['balancins', 'coletor', 'escapamento', 'radiador', ...V6], injet: ['balancins', 'coletor', 'escapamento', 'radiador', 'sensor_temp', ...V6] }],
+  cabecote: ['Cabeçote', 'Fecha os cilindros e abriga válvulas e velas.', { seis: ['balancins', 'coletor', 'escapamento', 'radiador', ...V6], injet: ['balancins', 'coletor', 'escapamento', 'radiador', 'sensor_temp', ...V6], quatro: ['balancins', 'coletor', 'escapamento', 'radiador', 'bobina', 'sensor_temp', ...V4] }],
   cabecote_d: ['Cabeçote direito', 'Fecha os cilindros 1 e 2; alumínio aletado para refrigerar.', { boxer: ['balancim_d', 'coletor', 'escapamento', 'capela', 'vela1', 'vela2'] }],
   cabecote_e: ['Cabeçote esquerdo', 'Fecha os cilindros 3 e 4; alumínio aletado para refrigerar.', { boxer: ['balancim_e', 'coletor', 'escapamento', 'capela', 'vela3', 'vela4'] }],
-  escapamento: ['Escapamento', 'Recolhe os gases queimados e abafa o ronco.', { boxer: [], seis: ['coletor'], injet: ['coletor', 'sonda'] }],
-  radiador: ['Radiador e mangueiras', 'Esfria a água que passa pelo bloco.', { seis: [], injet: ['tubo_ar'] }],
-  filtro_oleo: ['Filtro de óleo', 'Retém as impurezas do óleo.', { seis: [], injet: [] }],
-  tubo_ar: ['Tubo de ar', 'Mangueira sanfonada que liga o medidor à borboleta.', { injet: [] }],
-  medidor_ar: ['Medidor de massa de ar', 'Informa à central quanto ar está entrando.', { injet: ['tubo_ar'] }],
-  corpo_borb: ['Corpo de borboleta', 'Controla o ar que entra conforme o acelerador.', { injet: ['tubo_ar', 'tps', 'atuador_ml'] }],
-  tps: ['Sensor de posição da borboleta (TPS)', 'Diz à central quanto o acelerador está aberto.', { injet: [] }],
-  atuador_ml: ['Atuador de marcha lenta', 'Regula o ar que passa com o pé fora do acelerador.', { injet: [] }],
-  flauta: ['Flauta de combustível', 'Distribui combustível com pressão para os seis bicos.', { injet: [] }],
-  bico: ['Bico injetor', 'Pulveriza o combustível no duto de admissão.', { injet: ['flauta'] }],
-  sensor_temp: ['Sensor de temperatura', 'Avisa a central se o motor está frio ou quente.', { injet: [] }],
-  sensor_rot: ['Sensor de rotação', 'Lê os dentes da roda fônica e dá a posição do virabrequim.', { injet: [] }],
-  sonda: ['Sonda lambda', 'Mede o oxigênio do escape para corrigir a mistura.', { injet: [] }],
+  escapamento: ['Escapamento', 'Recolhe os gases queimados e abafa o ronco.', { boxer: [], seis: ['coletor'], injet: ['coletor', 'sonda'], quatro: ['sonda'] }],
+  radiador: ['Radiador e mangueiras', 'Esfria a água que passa pelo bloco.', { seis: [], injet: ['tubo_ar'], quatro: ['ventoinha'] }],
+  filtro_oleo: ['Filtro de óleo', 'Retém as impurezas do óleo.', { seis: [], injet: [], quatro: [] }],
+  tubo_ar: ['Tubo de ar', 'Mangueira sanfonada que liga o medidor à borboleta.', { injet: [], quatro: [] }],
+  medidor_ar: ['Medidor de massa de ar', 'Informa à central quanto ar está entrando.', { injet: ['tubo_ar'], quatro: ['tubo_ar'] }],
+  corpo_borb: ['Corpo de borboleta', 'Controla o ar que entra conforme o acelerador.', { injet: ['tubo_ar', 'tps', 'atuador_ml'], quatro: ['tubo_ar', 'tps', 'atuador_ml'] }],
+  tps: ['Sensor de posição da borboleta (TPS)', 'Diz à central quanto o acelerador está aberto.', { injet: [], quatro: [] }],
+  atuador_ml: ['Atuador de marcha lenta', 'Regula o ar que passa com o pé fora do acelerador.', { injet: [], quatro: [] }],
+  flauta: ['Flauta de combustível', 'Distribui combustível com pressão para os bicos.', { injet: [], quatro: [] }],
+  bico: ['Bico injetor', 'Pulveriza o combustível no duto de admissão.', { injet: ['flauta'], quatro: ['flauta'] }],
+  sensor_temp: ['Sensor de temperatura', 'Avisa a central se o motor está frio ou quente.', { injet: [], quatro: [] }],
+  sensor_rot: ['Sensor de rotação', 'Lê os dentes da roda fônica e dá a posição do virabrequim.', { injet: [], quatro: [] }],
+  sonda: ['Sonda lambda', 'Mede o oxigênio do escape para corrigir a mistura.', { injet: [], quatro: [] }],
 };
 // traz tanto o id base ('vela') quanto os ids numerados ('vela1'), estes já com 'antes' resolvido
 export const PECA_INFO = {};
 for (const [id, [n, d, antes]] of Object.entries(D)) {
   const lim = o => Object.fromEntries(Object.entries(antes).map(([t, a]) => [t, a.map(k => k.replace('#', o))]));
   PECA_INFO[id] = { n, d, antes: lim('') };
-  if (/^(vela|cabo|bico)$/.test(id)) for (let i = 1; i <= 6; i++) { const a = lim(i); if (i > 4) delete a.boxer; PECA_INFO[id + i] = { n, d, antes: a }; }
+  if (/^(vela|cabo|bico)$/.test(id)) for (let i = 1; i <= 6; i++) { const a = lim(i); if (i > 4) { delete a.boxer; delete a.quatro; } PECA_INFO[id + i] = { n, d, antes: a }; }
 }
 // ids concretos que precisam sair antes de `id` naquele tipo de motor
 export const antesDe = (tipo, id) => (PECA_INFO[id]?.antes[tipo] || []).slice();
