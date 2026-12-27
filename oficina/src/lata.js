@@ -39,7 +39,7 @@ vec3 pc=mix(diffuseColor.rgb,cN,step(.5,gb.a));pc=mix(pc,cM,texture2D(lM,vLu).r)
 if(fX.x<1.5)fx=smoothstep(.055,.055+aw,az)*(1.-smoothstep(.235,.235+aw,az))*smoothstep(.2,.3,abs(N.y)+step(1.2,abs(vLp.x))*.4);
 else if(fX.x<2.5){float s=smoothstep(.45,.6,abs(N.z));fx=s*max(smoothstep(fX.y*.30,fX.y*.30+aw,y)*(1.-smoothstep(fX.y*.345,fX.y*.345+aw,y)),smoothstep(fX.y*.36,fX.y*.36+aw,y)*(1.-smoothstep(fX.y*.375,fX.y*.375+aw,y)));}
 else if(fX.x<3.5)fx=1.-smoothstep(fX.y*.47,fX.y*.47+aw,y);
-else{float t=.5+.5*sin(y*21.+1.4*sin(vLp.x*2.3)+az*9.*(1.-abs(N.z)));float ln1=pow(t,1.6)*1.25+.25*sin(y*47.);fx=smoothstep(0.,.02,vLp.x-(fX.z*.36-ln1));}}
+else{float t=.5+.5*sin(y*21.+1.4*sin(vLp.x*2.3)+az*9.*(1.-abs(N.z)));float ln1=pow(t,1.6)*1.25+.25*sin(y*47.);fx=smoothstep(0.,.02,vLp.x-(fX.z*.36-ln1))*(1.-smoothstep(.74,.78,y/fX.y));}}
 pc=mix(pc,cF,fx);pc=mix(pc*.88+.012,pc,gb.r);col=mix(col,pc,tin);gRough=mix(gRough,mix(.62,.22,gb.r)+gb.g*.35,tin);gMetal=mix(gMetal,.1,tin);gClear=tin*gb.r*(1.-gb.g*.8);if(fX.w>1.5){gClear*=.0;gRough=mix(gRough,.62,tin);}else if(fX.w>.5){float gl=lh(floor(vLp*420.));gMetal=mix(gMetal,.62,tin*gb.r);gRough=mix(gRough,.30,tin*gb.r);col*=1.+tin*gb.r*(.45+.7*step(.93,gl));}
 col=mix(col,rst,rust);gRough=mix(gRough,.95,rust);gMetal*=1.-rust;gClear*=1.-rust;float du=gb.b*(.45+.5*ln(vLp*7.)+.2*gN);col=mix(col,vec3(.15,.115,.075),clamp(du,0.,.85));gRough=mix(gRough,.95,clamp(du,0.,1.));gClear*=1.-clamp(du*1.3,0.,1.);
 diffuseColor.rgb=col;`).replace('#include <roughnessmap_fragment>','float roughnessFactor=gRough;').replace('#include <metalnessmap_fragment>','float metalnessFactor=gMetal;').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.clearcoat=gClear;')};
