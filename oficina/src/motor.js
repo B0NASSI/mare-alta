@@ -122,6 +122,13 @@ export function criaNucleo(sr) {
     flutter(o) { const g = o.g || 0.6, n = Math.round(5 + 6 * g); let t = 0, d = 0.043; for (let i = 0; i < n; i++) { const a = g * (i ? 1 : 0.8) * Math.pow(0.86, i), f = 1500 - 70 * i + rnd() * 90; grao('r', t, 0.036, 2.6 * a, f, f * 0.55, 2.2, 0.004); grao('r', t, 0.014, 1.2 * a, 4300, 3000, 1.2, 0.002); grao('t', t, 0.030, 0.6 * a, 620 - 22 * i, 380 - 10 * i, 1, 0.003); t += d; d *= 1.075; } grao('r', 0, t + 0.05, 0.10 * g, 2600, 1200, 1.2, 0.02, 1); },
     pneu(o) { const d = o.dur || 0.22; grao('b', 0, d, 0.05, 780 + rnd() * 120, 700, 1, 0.03, 1); grao('r', 0, d, 0.20, 1500, 1300, 3, 0.03, 1); },
     semaforo(o) { grao('m', 0, o.v ? 0.5 : 0.16, 0.24, o.v ? 1046 : 523, 0, 1, 0.004); },
+    // câmbio e suspensão
+    arranha(o) { const g = o.g == null ? 0.7 : o.g; for (let i = 0; i < 9; i++) grao('b', i * 0.026, 0.022, 0.16 * g, 150 + rnd() * 60, 120, 1, 0.002); grao('r', 0, 0.25, 0.5 * g, 1900, 1500, 1.6, 0.01, 1); grao('r', 0, 0.25, 0.3 * g, 3400, 2900, 4, 0.01, 1); },
+    zuni(o) { const g = o.g || 0.3, f = o.f || 500; grao('t', 0, 0.24, 0.16 * g, f, f, 1, 0.05, 1); grao('t', 0, 0.24, 0.07 * g, f * 2.01, f * 2.01, 1, 0.05, 1); },
+    ronca(o) { const g = o.g || 0.3, f = o.f || 90; grao('b', 0, 0.24, 0.12 * g, f, f, 1, 0.05, 1); grao('r', 0, 0.24, 0.5 * g, 260 + f, 260 + f, 1.4, 0.05, 1); },
+    tec(o) { const g = o.g || 0.6; grao('r', 0, 0.012, 0.8 * g, 2100, 0, 3); grao('t', 0, 0.035, 0.4 * g, 820, 600); },
+    pancada(o) { const g = o.g || 0.6; grao('t', 0, 0.09, 0.8 * g, 120, 70); grao('r', 0, 0.04, 0.7 * g, 600, 0, 1.4); },
+    chiado(o) { grao('r', 0, 0.3, 0.5 * (o.g || 0.6), o.f || 4200, o.f || 4200, 0.8, 0.04, 1); },
     clac() { grao('r', 0, 0.02, 0.8, 1300, 0, 2); grao('t', 0, 0.05, 0.45, 260, 170); grao('t', 0, 0.045, 0.14, 1750); },
     buzina(o) { const f = o.tipo === 'seis' ? [345, 432] : o.tipo === 'injet' ? [415, 500] : o.tipo === 'cinco' ? [405, 490] : o.tipo === 'quatro' ? [440] : o.tipo === 'ohv' ? [370, 455] : o.tipo === 'ohc' ? [425] : [388]; const d = o.dur || 0.55; for (const x of f) grao('b', 0, d, f.length > 1 ? 0.24 : 0.36, x, x, 1, 0.012, 1); }
   };
