@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14323a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Oficina">
+<link rel="apple-touch-icon" href="icone.png"><link rel="icon" href="icone.png"><title>Oficina de Antigos</title>
+<style>
+:root{--pp:#efe6d0;--pp2:#e2d6ba;--tx:#1b2420;--v:#c23a1e;--az:#14323a;--az2:#1f4a54;--am:#f0b429;--vd:#2f7d4f;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;position:fixed;inset:0;background:#101d20;color:var(--pp);font:500 15px/1.35 "Avenir Next",Avenir,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;font-weight:600;color:var(--pp);background:var(--az2);border:0;border-radius:8px;min-height:44px;padding:8px 12px;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.15);transform:translateY(1px)}button:disabled{opacity:.42}button:focus-visible{outline:3px solid var(--am)}
+.p{background:var(--v);color:#fff}.a{background:var(--am);color:#2b1f02}.l{background:none;border:1.5px solid currentColor}.hide{display:none!important}
+#ui{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:none;z-index:3}#ui>*{pointer-events:auto}
+#top{display:flex;gap:10px;align-items:center;padding:calc(8px + var(--st)) calc(10px + var(--sr)) 18px calc(10px + var(--sl));pointer-events:none;background:linear-gradient(#0b1719cc,#0b171900)}#top>*{pointer-events:auto}
+#tt{flex:1;min-width:0;text-shadow:0 1px 3px #000a}#tt b{display:block;font-size:18px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tt small{opacity:.85}
+#gr{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;line-height:1.2;text-shadow:0 1px 3px #000a}#gr small{display:block;font-weight:500}
+#msg{align-self:center;background:#0d1a1df0;padding:10px 14px;border-radius:8px;max-width:min(440px,92vw);margin:0 10px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none!important;font-size:16px}
+#sh,#pd{margin-top:auto!important}#sh{background:var(--pp);color:var(--tx);border-radius:14px 14px 0 0;padding:12px calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl));max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;width:100%;max-width:620px;margin:0 auto}
+#sh button{color:#fff}#sh .l,#sh .a{color:var(--tx)}#sh h2{margin:0 0 4px;font-size:20px;line-height:1.2;letter-spacing:-.01em}#sh h3{margin:14px 0 6px;font-size:16px}#sh p{margin:4px 0 10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.g3 button,.g4 button{padding:6px 4px;font-size:14px;line-height:1.15}.w{grid-column:1/-1}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.t5 button{padding:6px 2px;font-size:14px}
+.big{min-height:54px;font-size:17px}
+.it{display:flex;gap:10px;align-items:center;text-align:left;width:100%;background:var(--pp2)!important;color:var(--tx)!important;margin-bottom:7px;padding:10px 12px}.it div{flex:1;min-width:0}.it b{display:block;font-size:16px}.it small{display:block;font-weight:500;opacity:.8}.it span{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.br{height:7px;border-radius:4px;background:#0002;overflow:hidden;margin:3px 0 8px}.br i{display:block;height:100%;background:var(--vd)}.ln{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums;padding:3px 0}.ln b{font-weight:700;text-align:right}
+.ok{color:#1f6b3f}.no{color:#a82f16}.mg{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -14px 8px;padding:0 14px}.mg::-webkit-scrollbar{display:none}.mg button{flex:0 0 auto}
+.cc{min-width:46px}
+.on{background:var(--am)!important;color:#2b1f02!important}
+.sw{width:44px;height:44px;min-width:44px;border-radius:50%;padding:0;border:3px solid #0003}.sw.on{border-color:var(--v)}
+#pn{display:flex;justify-content:center;pointer-events:none!important}#pn canvas{pointer-events:auto;touch-action:none}
+#tq{height:34px;border-radius:8px;background:#0001;position:relative;overflow:hidden;margin:8px 0}#tq i{position:absolute;inset:0 auto 0 0;background:#1f4a54}#tq u{position:absolute;top:0;bottom:0;background:#2f7d4f66;border:solid var(--vd);border-width:0 2px}
+#capa{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;justify-content:space-between;padding:calc(26px + var(--st)) calc(20px + var(--sr)) calc(22px + var(--sb)) calc(20px + var(--sl));background:linear-gradient(#101d20c0,#101d2000 40%,#101d2000 62%,#101d20d0)}#capa>*{width:100%;max-width:520px;margin:0 auto}
+h1{margin:0;font-weight:800;font-size:clamp(44px,14vw,74px);line-height:.92;letter-spacing:-.035em}
+#pd{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;padding:0 calc(10px + var(--sr)) calc(14px + var(--sb)) calc(10px + var(--sl));width:100%;max-width:620px;margin:0 auto}#pd button{min-height:84px;font-size:16px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:4px 0;border-bottom:1px solid #0001}td:last-child{text-align:right;font-weight:700}
+@media(max-height:480px){#ui{display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto 1fr auto}#top{grid-column:1}#sh{grid-column:2;grid-row:1/4;max-height:100vh;border-radius:0;align-self:end}#msg{grid-column:1;align-self:end}#pn{grid-column:1}#pd{grid-column:1/3;grid-template-columns:120px 120px 1fr 190px;max-width:none}#pd button:nth-child(3){grid-column:4}#pd button:last-child:nth-child(1){grid-column:3}.pst #pn{justify-content:flex-end;grid-column:1/3}.pst #msg{align-self:start}}
+</style></head><body><canvas id="c"></canvas>
+<div id="ui" class="hide"><div id="top"><button id="bk">Voltar</button><div id="tt"><b></b><small></small></div><div id="gr"></div></div><div id="msg" role="status"></div><div id="pn"></div><div id="sh"></div><div id="pd" class="hide"></div></div>
+<div id="capa"><div><h1>Oficina de Antigos</h1><p id="cs" style="font-size:18px;margin:12px 0 0">Carregando a oficina…</p></div><div id="cb" class="g2"></div></div>
+<script src="jogo.js?v=1"></script></body></html>

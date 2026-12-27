@@ -1,0 +1,547 @@
+// Som e física dos motores. Sem dependências.
+// criaNucleo é AUTOCONTIDA (vira texto para o AudioWorklet): não pode citar nada de fora dela.
+
+/* ===================== NÚCLEO DE SOM ===================== */
+export function criaNucleo(sr) {
+  const PI = Math.PI, TAU = 2 * PI, sin = Math.sin, exp = Math.exp, abs = Math.abs, min = Math.min, max = Math.max;
+  const sem = new Int32Array([22222]);
+  const rnd = () => { sem[0] = Math.imul(sem[0], 1664525) + 1013904223; return (sem[0] >>> 0) / 4294967296; };
+  const rnb = () => rnd() * 2 - 1;
+  // biquads (forma direta II transposta)
+  function Bq(tipo, f, q) { this.t = tipo; this.a = 0; this.b = 0; this.f(f, q); }
+  Bq.prototype.f = function (f, q) {
+    const w = TAU * min(f, sr * 0.45) / sr, c = Math.cos(w); this.w = sin(w); const al = sin(w) / (2 * q), n = 1 + al;
+    if (this.t === 0) { this.b1 = (1 - c) / n; this.b0 = this.b2 = this.b1 / 2; }
+    else if (this.t === 1) { this.b1 = -(1 + c) / n; this.b0 = this.b2 = -this.b1 / 2; }
+    else { this.b0 = al / n; this.b1 = 0; this.b2 = -al / n; }
+    this.a1 = -2 * c / n; this.a2 = (1 - al) / n;
+  };
+  Bq.prototype.p = function (x) {
+    const y = this.b0 * x + this.a; this.a = this.b1 * x - this.a1 * y + this.b; this.b = this.b2 * x - this.a2 * y; return y;
+  };
+  const LP = (f, q) => new Bq(0, f, q || 0.707), HP = (f, q) => new Bq(1, f, q || 0.707), BP = (f, q) => new Bq(2, f, q);
+  // tubo: guia de onda com reflexão invertida na ponta aberta e perda nos agudos
+  function Tubo(ms, r, perda) { this.n = max(2, Math.round(ms * sr / 1000)); this.d = new Float32Array(this.n); this.i = 0; this.r = r; this.k = 1 - exp(-TAU * perda / sr); this.z = 0; }
+  Tubo.prototype.p = function (x) {
+    const o = this.d[this.i]; this.z += (o - this.z) * this.k; const y = x - this.r * this.z;
+    this.d[this.i] = y; if (++this.i >= this.n) this.i = 0; return y;
+  };
+
+  // chute num ressonador: a resposta sai com amplitude ~k em qualquer frequência
+  const bate1 = (b, k) => { b.a += k * b.w; };
+
+  const TIPOS = {
+    // Boxer: 2 e 4 saem direto no silencioso; 1 e 3 passam pelo trocador de calor. Como a ordem
+    // 1-4-3-2 alterna curto/longo, nasce a componente de meia ignição, o "pó-pó-pó" do Fusca.
+    boxer: { ordem: [0, 3, 2, 1], gan: [0.78, 1.0, 0.70, 1.08], atraso: [9, 0, 13, 0], via: [1, 0, 1, 0], sub: 6.5, ms: 0.36, cauda: 30, gordo: 0.24, irr: 0.17, jit: 2.6,
+      tuboA: [1.9, 0.52, 2600], tuboB: [4.3, 0.58, 1500], tuboS: [1.35, 0.42, 3800], silF: 1150, silQ: 0.8, modos: [[128, 2.2, 0.9], [245, 3, 0.9], [410, 4, 0.75], [690, 5, 0.5]],
+      apito: [[1240, 16, 1.0], [1790, 20, 0.7]], apG: 0.95, adm: [[210, 3], [480, 3]], admG: 0.45, vent: 0.95, pas: 28 * 1.8, valv: 0.85, vf: [1750, 3300], pinoF: [7100, 3700], dentes: 130, mot: 1, ge: 2.0, gr: 0.6, inj: 0 },
+    seis: { ordem: [0, 4, 2, 5, 1, 3], gan: [0.96, 1.02, 1.05, 1.03, 1.0, 0.94], atraso: [3, 1.5, 0, 0, 1.5, 3], via: [0, 0, 0, 1, 1, 1], sub: 11, ms: 0.50, cauda: 52, gordo: 0.15, irr: 0.085, jit: 1.2,
+      tuboA: [5.6, 0.50, 1500], tuboB: [6.0, 0.50, 1500], tuboS: [3.4, 0.46, 2000], silF: 760, silQ: 0.9, modos: [[88, 1.6, 0.8], [142, 2.2, 1.2], [225, 2.8, 1.3], [345, 3.5, 0.9], [560, 4, 0.45]],
+      apito: [[300, 3, 0.5], [620, 4, 0.25]], apG: 0.5, adm: [[105, 2.5], [265, 2.6]], admG: 0.95, vent: 0.34, pas: 4, valv: 0.24, vf: [1350, 2600], pinoF: [5700, 2900], dentes: 153, mot: 0.8, ge: 1.7, gr: 0.9, inj: 0 },
+    injet: { ordem: [0, 4, 2, 5, 1, 3], gan: [0.98, 1.0, 1.01, 1.01, 1.0, 0.98], atraso: [1, 0, 0, 0, 0, 1], via: [0, 0, 0, 1, 1, 1], sub: 15, ms: 0.62, cauda: 62, gordo: 0.11, irr: 0.03, jit: 0.4,
+      tuboA: [4.6, 0.36, 1200], tuboB: [4.6, 0.36, 1200], tuboS: [3.9, 0.34, 1700], silF: 600, silQ: 0.75, modos: [[104, 1.6, 0.7], [185, 2, 1.1], [310, 2.4, 0.9], [520, 3, 0.4]],
+      apito: [[420, 3, 0.4], [900, 3, 0.2]], apG: 0.32, adm: [[170, 3.2], [345, 3.6]], admG: 1.5, vent: 0.16, pas: 9, valv: 0.12, vf: [1900, 3900], pinoF: [5800, 3000], dentes: 142, mot: 0.72, ge: 1.6, gr: 0.8, inj: 1 }
+  };
+
+  let T = null, n = 4, nome = '';
+  let tA, tB, tS, sil, sil2, modos, apitos, adm, valv, fan, tq, pinoB, bateB, escHP, escBP, admN, tiqB, sopB;
+  const alvo = { rpm: 0, carga: 0, acel: 0, pino: 0, rico: 0, pobre: 0, atraso: 0, furo: 0, correia: 0, bate: 0, motorArr: 0, vol: 1, sala: 1, queima: 0 };
+  const s = {}; for (const k in alvo) s[k] = alvo[k]; s.vol = 0;
+  let pf = [1, 1, 1, 1, 1, 1], qq = [1, 1, 1, 1, 1, 1], tec = [0, 0, 0, 0, 0, 0], vaz = [0, 0, 0, 0, 0, 0];
+  const ini = new Float64Array(6), amp = new Float64Array(6), chama = new Float64Array(6), tiq = new Float64Array(12);
+  // estado que muda a cada amostra vive num objeto só (variável solta de closure aloca memória a cada escrita)
+  const V = { fase: 0.5, rpm1: 0.5, rpm2: 0.5, tranco: 0.5, trMed: 0.5, lento: 0.5, galA: 0.5, correiaF: 0.5, corA: 0.5, corM: 0.5, mesh: 0.5, vf: 0.5, dcx: 0.5, dcy: 0.5, marrom: 0.5, pop: 0.5, popV: 0.5, popN: 0.5, esp: 0.5, espV: 0.5, popS: 0.5, espS: 0.5, gTroca: 0.5 }; for (const k in V) V[k] = 0; V.gTroca = 1;
+  const espB = BP(620, 1.1), espC = BP(1900, 0.9);
+  let trocar = null;
+  const suj = LP(6500), popL = LP(260), chi = BP(2300, 0.7), fanB = BP(700, 0.55), arrB = BP(1500, 0.8), sibBP = BP(4200, 0.8), pres = HP(260);
+  // sala de oficina: 4 atrasos realimentados
+  const sD = [0.0297, 0.0371, 0.0411, 0.0437].map(t => new Float32Array(Math.round(t * sr))), sI = [0, 0, 0, 0], sZ = [0, 0, 0, 0];
+
+  function monta(tp) {
+    T = TIPOS[tp]; nome = tp; n = T.ordem.length;
+    tA = new Tubo(...T.tuboA); tB = new Tubo(...T.tuboB); tS = new Tubo(...T.tuboS);
+    sil = LP(T.silF, T.silQ); sil2 = LP(T.silF * 1.9, 0.6);
+    modos = T.modos.map(m => ({ b: BP(m[0], m[1]), g: m[2] })); apitos = T.apito.map(m => ({ b: BP(m[0], m[1]), g: m[2] }));
+    adm = T.adm.map(m => BP(m[0], m[1])); admN = BP(T.adm[1][0] * 2.2, 0.8);
+    valv = [BP(T.vf[0], 9), BP(T.vf[1], 11)]; tiqB = []; for (let c = 0; c < 6; c++) tiqB.push(BP((nome === 'boxer' ? 2350 : 1950) + c * 95, 13), BP(950 + c * 40, 7));
+    pinoB = [BP(T.pinoF[0], 30), BP(T.pinoF[1], 22)]; bateB = [BP(165, 5), BP(430, 7), BP(880, 9)];
+    sopB = BP(1150, 0.9); escHP = HP(180); escBP = BP(1500, 0.7);
+    ini.fill(-9); amp.fill(0); chama.fill(0);
+  }
+  monta('boxer');
+
+  // ---- efeitos: listas de grãos [tipo, início s, duração s, ganho, f0, f1, Q/harmônicos, ataque s, sustentado]
+  const graos = [];
+  function grao(tipo, t0, dur, g, f0, f1, q, atk, sus) {
+    if (graos.length > 90) graos.shift();
+    graos.push({ tipo, t: -t0, dur, g, f0, f1: f1 || f0, q: q || 1, atk: atk || 0.0012, sus: sus || 0, ph: 0, b: tipo === 'r' ? BP(f0, q || 1) : null, k: 0 });
+  }
+  const EF = {
+    chave(o) { const m = o.n || 5; for (let i = 0; i < m; i++) { const t = i * 0.052 + rnd() * 0.004, f = 2900 + rnd() * 350; grao('r', t, 0.016, 0.55, f, f, 5); grao('t', t, 0.02, 0.10, f * 1.62, f * 1.6); grao('t', t, 0.014, 0.10, 880); } },
+    torque() { grao('r', 0, 0.02, 0.8, 1900, 0, 3); grao('t', 0, 0.09, 0.35, 1480, 1440); grao('t', 0, 0.05, 0.3, 310, 240); grao('r', 0.045, 0.014, 0.45, 3300, 0, 4); grao('t', 0.045, 0.06, 0.16, 2210); },
+    espana() { for (let i = 0; i < 7; i++) { const t = i * 0.035 + rnd() * 0.012; grao('r', t, 0.03, 0.55 - i * 0.05, 1100 - i * 70, 0, 2.5); grao('t', t, 0.03, 0.2, 520 - i * 35, 300); } grao('r', 0.02, 0.28, 0.35, 2600, 900, 3, 0.03); grao('t', 0.27, 0.12, 0.35, 150, 90); },
+    lixa(o) { const f = o.forca == null ? 0.6 : o.forca; grao('r', 0, o.dur || 0.16, 0.22 + 0.3 * f, 3300 + rnd() * 900, 4300, 0.9, 0.035, 1); grao('r', 0, o.dur || 0.16, 0.16 * f, 1300, 1600, 1.2, 0.035, 1); },
+    spray(o) { const d = o.dur || 0.2; grao('r', 0, d, 0.42, 6200, 6200, 0.7, 0.03, 1); grao('r', 0, d, 0.14, 2600, 2600, 0.9, 0.03, 1); },
+    martelo() { grao('r', 0, 0.018, 0.9, 2400, 0, 1.2); grao('t', 0, 0.30, 0.30, 1130, 1120); grao('t', 0, 0.22, 0.22, 2685); grao('t', 0, 0.12, 0.15, 4310); grao('t', 0, 0.07, 0.6, 190, 110); },
+    moeda() { grao('t', 0, 0.09, 0.3, 1976, 0, 1, 0.002); grao('t', 0.075, 0.42, 0.34, 2637, 0, 1, 0.002); grao('t', 0.075, 0.25, 0.1, 5274); },
+    vitoria() { [[0, 392], [0.13, 523.25], [0.26, 659.25], [0.39, 783.99], [0.62, 659.25], [0.75, 783.99], [0.75, 1046.5], [0.75, 523.25]].forEach(x => grao('m', x[0], x[0] > 0.7 ? 1.0 : 0.3, 0.17, x[1], 0, 1, 0.008)); },
+    porta() { grao('t', 0, 0.16, 0.9, 98, 62, 1, 0.003); grao('r', 0, 0.09, 0.75, 420, 0, 1.2, 0.002); grao('r', 0.018, 0.03, 0.5, 1700, 0, 2.5); grao('t', 0.018, 0.10, 0.1, 740); grao('r', 0.06, 0.05, 0.18, 2500, 0, 2); },
+    solta() { grao('r', 0, 0.02, 0.5, 1500, 0, 2); grao('t', 0, 0.06, 0.35, 330, 210); grao('r', 0.09, 0.03, 0.25, 2300, 0, 3); grao('t', 0.09, 0.08, 0.12, 1650); },
+    encaixa() { grao('r', 0, 0.012, 0.5, 2600, 0, 3); grao('t', 0.012, 0.075, 0.55, 230, 170); grao('r', 0.05, 0.018, 0.6, 1500, 0, 2.5); grao('t', 0.05, 0.05, 0.2, 980); },
+    erro() { grao('m', 0, 0.16, 0.26, 207, 200, 1, 0.006); grao('m', 0.15, 0.28, 0.26, 155, 146, 1, 0.006); },
+    clac() { grao('r', 0, 0.02, 0.8, 1300, 0, 2); grao('t', 0, 0.05, 0.45, 260, 170); grao('t', 0, 0.045, 0.14, 1750); },
+    buzina(o) { const f = o.tipo === 'seis' ? [345, 432] : o.tipo === 'injet' ? [415, 500] : [388]; const d = o.dur || 0.55; for (const x of f) grao('b', 0, d, f.length > 1 ? 0.24 : 0.36, x, x, 1, 0.012, 1); }
+  };
+
+  function aciona(e) {
+    if (e.t === 'pop') { V.popV = 0.0015 * sr; V.popN = 1; V.pop = max(V.pop, 0) + (e.g || 1); }
+    else if (e.t === 'espirro') { V.espV = 0.004 * sr; V.esp += e.g || 1; }
+    else if (e.t === 'ef' && EF[e.nome]) EF[e.nome](e.o || {});
+  }
+  function param(p) {
+    if (p.tipo && p.tipo !== nome && TIPOS[p.tipo]) trocar = p.tipo; else if (p.tipo === nome) trocar = null;
+    for (const k in alvo) if (p[k] != null && p[k] === p[k]) alvo[k] = p[k];
+    if (p.pf) pf = p.pf; if (p.q) qq = p.q; if (p.tec) tec = p.tec; if (p.vaz) vaz = p.vaz;
+  }
+
+  const kL = 1 - exp(-1 / (0.03 * sr)), kR = 1 - exp(-1 / (0.016 * sr)), kV = 1 - exp(-1 / (0.02 * sr));
+  const dPop = exp(-1 / (0.028 * sr)), dEsp = exp(-1 / (0.035 * sr)), dTr = exp(-1 / (0.09 * sr)), dNois = exp(-1 / (0.05 * sr));
+
+  function bloco(L, R, N) {
+    // cortes que mudam devagar: uma vez por bloco
+    const rr = V.rpm2;
+    sil.f(T.silF * (1 + 1.1 * s.carga) * (1 - 0.3 * s.rico) * (1 - 0.22 * s.atraso), T.silQ);
+    fanB.f(320 + rr * 0.24, 0.55);
+    for (let i = 0; i < N; i++) {
+      s.carga += (alvo.carga - s.carga) * kL; s.acel += (alvo.acel - s.acel) * kL; s.pino += (alvo.pino - s.pino) * kL; s.rico += (alvo.rico - s.rico) * kL; s.pobre += (alvo.pobre - s.pobre) * kL; s.atraso += (alvo.atraso - s.atraso) * kL; s.furo += (alvo.furo - s.furo) * kL; s.correia += (alvo.correia - s.correia) * kL; s.bate += (alvo.bate - s.bate) * kL; s.motorArr += (alvo.motorArr - s.motorArr) * kL; s.vol += (alvo.vol - s.vol) * kL; s.sala += (alvo.sala - s.sala) * kL; s.queima += (alvo.queima - s.queima) * kL;
+      V.rpm1 += (alvo.rpm - V.rpm1) * kR; V.rpm2 += (V.rpm1 - V.rpm2) * kR;
+      let x = 0; const bruto = rnb(); V.marrom += (bruto - V.marrom) * 0.12;
+      if (trocar) { V.gTroca -= 0.0006; if (V.gTroca <= 0) { monta(trocar); trocar = null; } } else if (V.gTroca < 1) V.gTroca = min(1, V.gTroca + 0.0006);
+
+      if (V.rpm2 > 3) {
+        const rpm = V.rpm2, alto = min(1, rpm / 4500);
+        // -- virabrequim: o cilindro que falha freia; na partida cada compressão freia
+        V.tranco *= dTr; V.trMed += (V.tranco - V.trMed) * 0.00006; // a média fica no rpm pedido
+        const comprime = s.motorArr * 0.42 * Math.cos(TAU * V.fase * n) * (1 - vaz[T.ordem[Math.floor(V.fase * n + 0.5) % n]]);
+        const passo = rpm / 120 / sr * max(0.2, 1 - comprime - V.tranco + V.trMed);
+        V.fase += passo;
+        const g = V.fase * n, gi = Math.floor(g), gAnt = Math.floor(g - passo * n);
+        if (gi !== gAnt) {
+          if (V.fase >= 1) V.fase -= 1;
+          const idx = gi % n, c = T.ordem[idx];
+          V.lento += (rnb() - V.lento) * 0.3;
+          const ok = s.queima > 0.5 && rnd() < pf[c];
+          ini[c] = idx / n + (T.atraso[c] + rnd() * T.jit) / 720;
+          const irr = T.irr * (1.25 - alto);
+          V.galA += 0.16; const emb = 1 - s.rico * (0.30 + 0.34 * sin(V.galA * 2.1 + 1.7 * V.lento));
+          amp[c] = ok ? qq[c] * (1 + irr * rnb() + irr * 0.8 * V.lento) * emb * (1 - s.pobre * 0.45 * rnd() * rnd()) : 0.07;
+          chama[c] = ok ? 1 : 0;
+          if (!ok && s.queima > 0.5) V.tranco += 0.10 * (1 - 0.7 * alto) * (4 / n);
+          // válvulas: batida normal baixinha, e o tec-tec do cilindro folgado
+          const v = T.valv * (0.3 + 0.7 * rnd()) * (0.35 + alto) * 5; bate1(valv[0], v * 0.030); bate1(valv[1], v * 0.022);
+          if (ok && s.pino > 0.02 && rnd() < 0.35 + s.pino) { const k = s.pino * (0.35 + rnd()) * 2.0; bate1(pinoB[0], k * 0.30); bate1(pinoB[1], k * 0.26); }
+          if (T.inj && s.queima > 0.5) { bate1(valv[1], 0.010); }
+          tiq[c] = 1;
+        }
+        // tec-tec a 250 graus da ignição do próprio cilindro: uma batida a cada duas voltas
+        const sub = min(T.sub, T.ms * 0.006 * rpm + 1) * (1 + 0.9 * s.atraso);
+        let sop = 0, xa = 0, xb = 0, fl = 0, ad = 0, tq1 = 0;
+        for (let c = 0; c < n; c++) {
+          let d = V.fase - ini[c]; if (d < 0) { if (d > -0.05) continue; d += 1; } d *= 720;
+          if (tiq[c] && d > 250 && d < 400) { tiq[c] = 0; if (tec[c] > 0.01) { const k = tec[c] * (0.85 + 0.3 * rnd()) * (0.7 + 0.5 * alto) * 6; bate1(tiqB[c * 2], k * 0.075); bate1(tiqB[c * 2 + 1], k * 0.045); } }
+          if (vaz[c] > 0.25 && d > 590) { const h = sin((d - 590) / 130 * PI); sop += vaz[c] * h * h; } // compressão escapando: "pfff" antes do buraco
+          if (d < 270) {
+            const u = d / sub, w = d / T.cauda;
+            const f = amp[c] * (u * exp(1 - u) * (0.75 + 0.35 * s.carga) + T.gordo * w * exp(1 - w) * (1 + 0.8 * s.atraso)) * T.gan[c] * (1 - d * d / 72900);
+            fl += f; if (T.via[c]) xb += f; else xa += f;
+          }
+          if (d > 380 && d < 580) { const h = sin((d - 380) / 200 * PI); ad += h * h; }
+        }
+        const nivel = (0.36 + 0.75 * s.carga + 0.30 * alto) * T.ge * (1 + 0.45 * s.atraso);
+        // -- estouro no escape entra no cano
+        if (V.popV > 0) { V.popV--; V.popS += (V.pop - V.popS) * 0.03; } else { V.pop *= dPop; V.popS += (V.pop - V.popS) * 0.08; V.popN *= dNois; }
+        const est = V.popS * (2.6 + 2.2 * bruto * V.popN);
+        // -- escape: dois ramos, silencioso, ponteira
+        const chiado = fl * V.marrom * (0.9 + 1.4 * s.carga);
+        const ya = tA.p(xa * nivel + chiado * 0.25 + est * 0.6), yb = tB.p(xb * nivel + chiado * 0.15 + est * 0.5);
+        const cano = ya + yb; const h = escHP.p(cano);
+        let m = sil2.p(sil.p(cano)); let y = m * 0.42;
+        for (let k = 0; k < modos.length; k++) y += modos[k].b.p(cano) * modos[k].g;
+        y = tS.p(y);
+        let ap = 0; const sopro = (fl * nivel) * (V.marrom * 1.6 + 0.35) ; for (let k = 0; k < apitos.length; k++) ap += apitos[k].b.p(sopro + h * 0.10) * apitos[k].g;
+        y += ap * T.apG * (1 + 0.5 * alto);
+        y = y * 0.62; y = y / (1 + 0.45 * abs(y));
+        y += pres.p(y) * T.gr;
+        // -- escape furado: pulso cru, seco e soprado, sem passar pelo silencioso
+        const fu = s.furo; if (fu > 0.003) { const b = h * 0.95 + escBP.p(fl * nivel * bruto) * 2.6; y += fu * b / (1 + 0.5 * abs(b)); }
+        x += y + sopB.p(sop * bruto) * 0.42;
+        // -- admissão
+        const ab = s.acel * (0.3 + 0.7 * s.carga), ag = T.admG * (0.10 + 1.0 * ab) * (0.35 + 0.65 * alto);
+        const ex = (ad - 0.55) * 0.9; let a = adm[0].p(ex) * 1.1 + adm[1].p(ex + ad * V.marrom) * 1.5 + admN.p(ad * bruto) * 0.6 * (0.3 + ab);
+        x += a * ag;
+        // -- mecânica
+        x += valv[0].p(0) + valv[1].p(0);
+        for (let c = 0; c < n; c++) if (tec[c] > 0.01 || tiqB[c * 2].a > 1e-7 || tiqB[c * 2].a < -1e-7) tq1 += tiqB[c * 2].p(0) + tiqB[c * 2 + 1].p(0);
+        x += tq1;
+        x += (pinoB[0].p(0) * 1.0 + pinoB[1].p(0) * 1.0);
+        // biela/bronzina: uma pancada surda por volta, mais forte sob carga
+        const gv = Math.floor(V.fase * 2), gv0 = Math.floor(V.fase * 2 - passo * 2);
+        if ((gv !== gv0) && s.bate > 0.02) { const k = s.bate * (gv & 1 ? 1 : 0.72) * (0.8 + 0.6 * s.carga) * (0.9 + 0.2 * rnd()) * 6.5; bate1(bateB[0], k * 0.055); bate1(bateB[1], k * 0.045); bate1(bateB[2], k * 0.022); }
+        x += bateB[0].p(0) * 1.5 + bateB[1].p(0) + bateB[2].p(0);
+        // ventoinha: ar largo e zumbido das pás
+        const va = T.vent * alto * (0.38 + 0.62 * alto);
+        V.vf += rpm / 60 * T.pas / sr; if (V.vf > 1) V.vf -= 1;
+        x += fanB.p(bruto) * va * 0.8 * (1 + (T.pas < 12 ? 0.6 * sin(TAU * V.vf) : 0)) + (T.pas > 12 ? sin(TAU * V.vf) * va * 0.022 : 0);
+        // correia: chiado agarra-e-solta, mais forte quando acelera ou a carga elétrica puxa
+        if (s.correia > 0.004) {
+          V.corM += (rnb() - V.corM) * 0.0006; const fc = min(2900, 1050 + rpm * 0.30) * (1 + 0.9 * V.corM + 0.012 * sin(TAU * V.fase * 2));
+          V.correiaF += fc / sr; if (V.correiaF > 1) V.correiaF -= 1; const q = TAU * V.correiaF;
+          const pisca = 0.55 + 0.45 * sin(TAU * V.fase * 2 + 2.2 * sin(TAU * V.fase));
+          V.corA += (pisca * s.correia - V.corA) * 0.004;
+          x += V.corA * 0.24 * (sin(q) + 0.55 * sin(2 * q + 0.6) + 0.3 * sin(3 * q) + 0.35 * V.marrom);
+        }
+      } else if (V.rpm2 < 3 && V.popS > 1e-5) { V.pop = 0; V.popS *= 0.99; }
+      // -- motor de partida: engrenamento na cremalheira que geme a cada compressão
+      if (s.motorArr > 0.002) {
+        const f = max(60, V.rpm2) / 60 * T.dentes * T.mot * (1 - 0.30 * Math.cos(TAU * V.fase * n));
+        V.mesh += f / sr; if (V.mesh > 1) V.mesh -= 1; const q = TAU * V.mesh;
+        const w = sin(q) + 0.6 * sin(2 * q + 0.5) + 0.42 * sin(3 * q + 1) + 0.2 * sin(5 * q);
+        const forca = 0.72 + 0.38 * Math.cos(TAU * V.fase * n + 0.6);
+        x += s.motorArr * forca * (0.105 * w + arrB.p(bruto) * 0.32);
+      }
+      // -- espirro no carburador: sopro curto, oco, para fora da boca
+      if (V.esp > 1e-4 || V.espS > 1e-4) {
+        if (V.espV > 0) { V.espV--; V.espS += (V.esp - V.espS) * 0.02; } else { V.esp *= dEsp; V.espS += (V.esp - V.espS) * 0.05; }
+        const p = bruto * V.espS; x += espB.p(p + V.espS * 0.5) * 2.4 + espC.p(p) * 1.1;
+      }
+      x *= V.gTroca;
+      // -- efeitos
+      if (graos.length) {
+        for (let k = graos.length - 1; k >= 0; k--) {
+          const o = graos[k]; o.t += 1 / sr; const t = o.t; if (t < 0) continue;
+          if (t > o.dur * (o.sus ? 1 : 1.6)) { graos.splice(k, 1); continue; }
+          let e = t < o.atk ? 0.5 - 0.5 * Math.cos(PI * t / o.atk) : 1;
+          if (o.sus) { const r = o.dur - t, l = min(0.05, o.dur * 0.3); if (r < l) e *= 0.5 - 0.5 * Math.cos(PI * r / l); }
+          else { e *= exp(-4.2 * t / o.dur); const r = o.dur * 1.6 - t; if (r < 0.004) e *= r / 0.004; }
+          const f = o.f0 + (o.f1 - o.f0) * min(1, t / o.dur);
+          let v;
+          if (o.tipo === 'r') { if (o.f1 !== o.f0 && !(o.k++ & 31)) o.b.f(f, o.q); v = o.b.p(bruto) * 2.0 * Math.sqrt(o.q); }
+          else {
+            o.ph += f / sr; if (o.ph > 1) o.ph -= 1; const q = TAU * o.ph;
+            v = o.tipo === 't' ? sin(q) : o.tipo === 'm' ? sin(q) + 0.35 * sin(2 * q) + 0.18 * sin(3 * q) + 0.08 * sin(4 * q)
+              : 0.6 * sin(q) + 0.55 * sin(2 * q) + 0.6 * sin(3 * q + 0.3) + 0.45 * sin(4 * q) + 0.35 * sin(5 * q) + 0.25 * sin(6 * q) + 0.15 * sin(7 * q);
+          }
+          x += v * e * o.g * 0.8;
+        }
+      }
+      // -- corta contínua, volume, sala e limitador suave
+      V.dcy = x - V.dcx + (1 - 280 / sr) * V.dcy; V.dcx = x; x = suj.p(V.dcy) * 0.35 + V.dcy * 0.65;
+      x *= s.vol * 0.62;
+      let rl = 0, rrr = 0;
+      const a0 = sD[0][sI[0]], a1 = sD[1][sI[1]], a2 = sD[2][sI[2]], a3 = sD[3][sI[3]];
+      const hs = (a0 + a1 + a2 + a3) * 0.5;
+      for (let k = 0; k < 4; k++) { const v = k === 0 ? a0 : k === 1 ? a1 : k === 2 ? a2 : a3; const fb = v - hs; sZ[k] += (fb - sZ[k]) * 0.42; sD[k][sI[k]] = x + sZ[k] * 0.70 + 1e-18; if (++sI[k] >= sD[k].length) sI[k] = 0; }
+      rl = (a0 + a2) * 0.085 * s.sala; rrr = (a1 + a3) * 0.085 * s.sala;
+      L[i] = 0.94 * Math.tanh(x + rl); R[i] = 0.94 * Math.tanh(x + rrr);
+    }
+  }
+  return { param, aciona, bloco, get rpm() { return V.rpm2; }, get ocioso() { return V.rpm2 < 3 && !graos.length; } };
+}
+
+const FONTE = () => 'const criaNucleo=' + criaNucleo.toString() + `;
+registerProcessor('oficina-motor',class extends AudioWorkletProcessor{constructor(){super();this.n=criaNucleo(sampleRate);this.port.onmessage=e=>{const d=e.data;if(d.p)this.n.param(d.p);if(d.e)for(const x of d.e)this.n.aciona(x);};}
+process(i,o){const s=o[0];if(s&&s[0])this.n.bloco(s[0],s[1]||s[0],s[0].length);return true;}});`;
+
+/* ===================== DADOS ===================== */
+// torque = curva líquida no volante [rpm, Nm] com motor perfeito e borboleta toda aberta.
+export const DADOS = {
+  boxer: {
+    nome: 'Boxer 1300 a ar', cil: 4, ordem: [1, 4, 3, 2], cilindrada: 1285, inercia: 0.135, freio: 20, atrito: [12, 0.0022], rpmMax: 5000, corte: null,
+    ponto: { ideal: 7.5, min: 5, max: 10, curso: [-10, 30], un: '° APMS' }, folgaPlat: { ideal: 0.40, min: 0.35, max: 0.45, curso: [0, 0.9], un: 'mm' },
+    lenta: { ideal: 850, min: 800, max: 900, curso: [450, 1500], un: 'rpm' }, mistura: { ideal: 0, min: -0.12, max: 0.12, curso: [-1, 1] },
+    folgaValv: { ideal: 0.12, min: 0.10, max: 0.15, curso: [0, 0.5], un: 'mm', hidraulico: false },
+    vacuo: { min: 15, max: 19 }, temp: { ideal: 90, alerta: 120 }, compressao: { min: 7, max: 9, un: 'kgf/cm²' },
+    torque: [[0, 40], [500, 58], [850, 70], [1300, 79], [2000, 87], [2600, 89.2], [3200, 86], [4000, 78], [4600, 70.2], [5000, 60], [5500, 30], [6000, -10]],
+    potMax: { cv: 46, rpm: 4600, norma: 'SAE bruta' }, torqueMax: { kgfm: 9.1, rpm: 2600 }, arranque: [60, 265]
+  },
+  boxer1600: {
+    nome: 'Boxer 1600 a ar', base: 'boxer', cilindrada: 1584, inercia: 0.145,
+    torque: [[0, 52], [500, 76], [850, 90], [1300, 99], [2000, 106], [2600, 107.9], [3400, 103.5], [4000, 97.5], [4400, 92.6], [5000, 74], [5500, 38], [6000, -10]],
+    folgaValv: { ideal: 0.15, min: 0.12, max: 0.18, curso: [0, 0.5], un: 'mm', hidraulico: false },
+    potMax: { cv: 58, rpm: 4400, norma: 'SAE bruta' }, torqueMax: { kgfm: 11, rpm: 2600 }
+  },
+  seis: {
+    nome: 'Seis em linha 4.1 (250)', cil: 6, ordem: [1, 5, 3, 6, 2, 4], cilindrada: 4093, inercia: 0.34, freio: 80, atrito: [30, 0.0058], rpmMax: 4800, corte: null,
+    ponto: { ideal: 4, min: 2, max: 6, curso: [-10, 30], un: '° APMS' }, folgaPlat: { ideal: 0.40, min: 0.35, max: 0.45, curso: [0, 0.9], un: 'mm' },
+    lenta: { ideal: 700, min: 650, max: 750, curso: [350, 1400], un: 'rpm' }, mistura: { ideal: 0, min: -0.12, max: 0.12, curso: [-1, 1] },
+    folgaValv: { ideal: 0, min: 0, max: 0.05, curso: [0, 0.5], un: 'mm', hidraulico: true },
+    vacuo: { min: 17, max: 21 }, temp: { ideal: 88, alerta: 110 }, compressao: { min: 8.4, max: 10.6, un: 'kgf/cm²' },
+    torque: [[0, 150], [500, 215], [700, 235], [1200, 264], [1800, 280], [2400, 284.4], [3000, 278], [3500, 265], [4000, 245.8], [4400, 214], [4800, 170], [5300, 80], [5800, -40]],
+    potMax: { cv: 140, rpm: 4000, norma: 'SAE bruta' }, torqueMax: { kgfm: 29, rpm: 2400 }, arranque: [140, 240]
+  },
+  seis250s: {
+    nome: 'Seis em linha 250-S', base: 'seis', rpmMax: 5300,
+    ponto: { ideal: 8, min: 6, max: 10, curso: [-10, 30], un: '° APMS' }, folgaValv: { ideal: 0.22, min: 0.18, max: 0.27, curso: [0, 0.6], un: 'mm', hidraulico: false },
+    torque: [[0, 145], [500, 210], [700, 230], [1200, 268], [1800, 300], [2600, 318.7], [3400, 308], [4000, 286], [4800, 250.2], [5300, 200], [5800, 90], [6200, -40]],
+    potMax: { cv: 171, rpm: 4800, norma: 'SAE bruta' }, torqueMax: { kgfm: 32.5, rpm: 2600 }
+  },
+  injet: {
+    nome: 'Seis em linha 4.1i', cil: 6, ordem: [1, 5, 3, 6, 2, 4], cilindrada: 4093, inercia: 0.32, freio: 75, atrito: [27, 0.0055], rpmMax: 5600, corte: 5800,
+    ponto: { ideal: 9, min: 8, max: 10, curso: [0, 20], un: '° APMS', automatico: true }, folgaPlat: null,
+    lenta: { ideal: 800, min: 760, max: 840, curso: [500, 1300], un: 'rpm', automatico: true }, mistura: { ideal: 0, min: -0.12, max: 0.12, curso: [-1, 1], automatico: true },
+    folgaValv: { ideal: 0, min: 0, max: 0.05, curso: [0, 0.5], un: 'mm', hidraulico: true },
+    vacuo: { min: 17, max: 21 }, temp: { ideal: 92, alerta: 112 }, compressao: { min: 9.8, max: 12, un: 'kgf/cm²' },
+    torque: [[0, 150], [500, 200], [800, 222], [1200, 243], [2000, 266], [2800, 281], [3500, 285.4], [4000, 278], [4500, 262.2], [5000, 230], [5600, 175], [6000, 60], [6400, -40]],
+    potMax: { cv: 168, rpm: 4500, norma: 'ABNT líquida' }, torqueMax: { kgfm: 29.1, rpm: 3500 }, arranque: [140, 252]
+  }
+};
+for (const k in DADOS) if (DADOS[k].base) DADOS[k] = Object.assign({}, DADOS[DADOS[k].base], DADOS[k]);
+
+/* ===================== FÍSICA ===================== */
+const lim = (x, a, b) => x < a ? a : x > b ? b : x;
+const deg = (a, b, x) => { x = lim((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+function curva(t, r) { for (let i = 1; i < t.length; i++) if (r <= t[i][0]) { const a = t[i - 1], b = t[i]; return a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]); } return t[t.length - 1][1]; }
+const RPM = 30 / Math.PI;
+
+export class Motor {
+  // tipo: 'boxer' | 'seis' | 'injet' ou as variantes 'boxer1600' | 'seis250s'
+  constructor(tipo) {
+    const D = DADOS[tipo] || DADOS.boxer; this.variante = tipo; this.D = D; this.tipo = D.base || (DADOS[tipo] ? tipo : 'boxer');
+    this.inj = this.tipo === 'injet'; const n = this.n = D.cil; this.ord = D.ordem.map(x => x - 1);
+    this.est = {
+      ponto: D.ponto.ideal, folgaPlat: D.folgaPlat ? D.folgaPlat.ideal : null, mistura: 0, lenta: D.lenta.ideal,
+      folgaValv: Array(n).fill(D.folgaValv.ideal), cil: Array.from({ length: n }, () => ({ faisca: 1, comp: 1, comb: 1 })),
+      bateria: 1, bobina: 1, bomba: 1, correia: 1, escape: 1, bateMotor: 0, arref: 1, sensorTemp: 1, tps: 1, sonda: 1, atuador: 1, sensorRot: 1
+    };
+    this.acel = 0; this.carga = 0; this.rpmImposta = null; this.temp = 60; this.rpm = 0; this.chave = false; this.arranque = false; this.ligado = false;
+    this.ab = 0; this.map = 0; this.fase = 0; this.cAt = 0; this.tq = 0; this.tqM = 0; this.vapor = 0; this.cuba = 1; this.afog = 0; this.crua = 0; this.iac = 0; this.lentoR = 0; this.pobreDin = 0;
+    this.ema = Array(n).fill(0); this.tEst = 9; this.tEsp = 9; this.nPop = 0; this.nEsp = 0; this.nClac = 0; this.gPop = 1; this.tClac = 0; this.t = 0; this.tLig = 9; this.vac = 0; this.trem = 0; this.pn = 0; this.queimou = 0; this.sinc = 0;
+    this._pf = Array(n).fill(1); this._q = Array(n).fill(1); this._tec = Array(n).fill(0); this._d = {}; this._deriva(0);
+  }
+  partida(on) {
+    on = !!on;
+    if (on && !this.arranque) { this.chave = true; this.vapor = this.rpm > 300 ? this.vapor : 0; this.tClac = 0; this.sinc = 0; if (this.rpm < 60 && this.est.bomba < 0.3) this.cuba = 0; }
+    this.arranque = on;
+  }
+  desliga() { this.chave = false; this.arranque = false; }
+  // área de borboleta que sustenta a lenta pedida no motor PERFEITO: assim todo defeito derruba a lenta sozinho
+  _a0(r) {
+    const D = this.D, tf = D.atrito[0] + D.atrito[1] * r, L = lim(tf / (curva(D.torque, r) + tf), 0.03, 0.9);
+    return (r / D.rpmMax) * L / Math.pow(1 - L ** 4, 0.25);
+  }
+  _enche(a, r) { const x = a / (Math.max(r, 60) / this.D.rpmMax); return x / Math.pow(1 + x ** 4, 0.25); }
+  // probabilidade de queima e força de cada cilindro, dado rpm e enchimento
+  _deriva(load) {
+    const e = this.est, D = this.D, d = this._d, r = this.rpm, idle = 1 - deg(900, 3000, r), inj = this.inj;
+    let mix = e.mistura + this.pobreDin;
+    if (inj) mix += 0.75 * (1 - e.sensorTemp) * (this.temp > 50 ? 1 : 0.25) + (1 - e.sonda) * (0.38 + 0.22 * Math.sin(this.t * 4.1)) - (1 - e.tps) * 0.5 * Math.max(0, this.acel - this.ab) * 6;
+    mix -= deg(0.75, 0.2, e.bomba) * (0.15 + 0.9 * load * Math.max(0.3, r / D.rpmMax)) + (this.cuba < 0.25 ? 1.3 * (1 - this.cuba * 4) : 0);
+    // platinado: menos folga atrasa o ponto e queima contato; muita folga encurta o tempo de carga da bobina
+    let dw = 1, dp = 0; const fp = e.folgaPlat;
+    if (fp != null) { dp = lim((fp - 0.40) * 30, -9, 12); dw = fp < 0.40 ? 0.12 + 0.88 * deg(0.05, 0.28, fp) : 1 - 0.75 * deg(0.48, 0.85, fp) * (0.45 + 0.55 * r / D.rpmMax); if (fp < 0.05) dw = 0; }
+    d.pontoEf = e.ponto + dp; const a = d.a = d.pontoEf - D.ponto.ideal;
+    const volt = r > 500 && e.correia > 0.25 ? Math.max(0.92, e.bateria) : 0.25 + 0.75 * e.bateria; if (e.bateria < 0.03 && r < 300) d.semV = 1; else d.semV = 0;
+    const en = e.bobina * dw * volt * (inj ? e.sensorRot > 0.2 ? 1 : 0 : 1), pob = Math.max(0, -mix), ric = Math.max(0, mix);
+    const nec = 0.27 + 0.22 * load * deg(250, 800, r) + 0.10 * r / D.rpmMax + 0.22 * pob + 0.07 * ric;
+    const molh = 1 - deg(0.6, 0.95, this.afog);
+    // rendimento: em carga, máximo perto do ponto certo; na lenta, adiantar acelera e atrasar derruba
+    const mbt = a < 0 ? 1 - 0.0011 * a * a : 1 - 0.0007 * a * a, len = lim(1 + 0.028 * a - (a > 14 ? 0.05 * (a - 14) : 0), 0.35, 1.38), w = deg(0.65, 0.25, load);
+    const ig = Math.max(0.2, mbt * (1 - w) + len * w);
+    for (let c = 0; c < this.n; c++) {
+      const k = e.cil[c], fo = e.folgaValv[c], F = D.folgaValv;
+      let comp = k.comp; if (!F.hidraulico && fo < 0.06) comp *= 1 - 0.62 * deg(0.06, 0, fo) * (0.3 + 0.7 * idle);
+      const mc = mix - (1 - k.comb) * 1.1, p1 = Math.max(0, -mc), p2 = Math.max(0, mc);
+      let pf = deg(nec - 0.20, nec + 0.20, k.faisca * en) * deg(0.22, 0.52, comp) * (1 - deg(0.45, 1.25, p1) * (0.75 + 0.2 * idle)) * (1 - 0.55 * deg(0.6, 1.3, p2)) * molh * deg(0.02, 0.2, k.comb);
+      if (k.faisca < 0.03 || en < 0.03) pf = 0;
+      const ex = Math.max(0, fo - F.max);
+      this._pf[c] = pf; this._q[c] = Math.pow(comp, 1.25) * (1 - 0.34 * Math.min(1, p1) ** 1.5) * (1 - 0.24 * Math.min(1, p2) ** 1.5) * (1 - 0.22 * Math.min(1, ex / 0.35));
+      this._tec[c] = deg(0.02, 0.32, ex) * 0.9 + (ex > 0.02 ? 0.10 : 0);
+    }
+    const quente = Math.max(0, this.temp - (D.temp.alerta - 3)) / 25;
+    d.pino = lim(((Math.max(0, a - 2.5) / 10) + pob * 0.45 + quente * 0.6) * deg(0.42, 0.85, load) * (inj ? 0.7 : 1) * deg(5200, 3600, r), 0, 1);
+    d.mix = mix; d.ig = ig * (1 - 0.35 * lim(quente - 0.3, 0, 1)) * (1 - 0.06 * d.pino) * (0.965 + 0.035 * lim(e.escape * 1.4, 0, 1)); d.en = en; d.ric = ric; d.pob = pob; d.molh = molh;
+  }
+  _tf(r) { const D = this.D; return (D.atrito[0] + D.atrito[1] * r) * (1 + 0.35 * deg(70, 10, this.temp)) * (1 + 0.14 * this.est.bateMotor); }
+  // freio-motor: borboleta fechada acima da lenta
+  _fm(r, load) { return this.D.freio * deg(1.15, 2.4, r / this.est.lenta) * (1 - load) ** 2; }
+  // torque médio líquido (Nm) com os defeitos atuais. Use no teste de estrada: força na roda = torqueEm * relação / raio
+  torqueEm(rpm, acel = 1) {
+    const r0 = this.rpm, p0 = this.pobreDin, t = this.ab; this.rpm = rpm; this.pobreDin = 0; this.ab = this.acel;
+    const L = this._enche(this._a0(this.est.lenta) + 3 * Math.pow(acel, 1.8), rpm); this._deriva(L);
+    let s = 0; for (let c = 0; c < this.n; c++) s += this._pf[c] * this._q[c]; s /= this.n;
+    const tb = curva(this.D.torque, rpm), tf = this.D.atrito[0] + this.D.atrito[1] * rpm, cort = this.D.corte && rpm > this.D.corte ? 0 : 1;
+    const o = (tb + tf) * L * this._d.ig * s * cort - this._tf(rpm) - this._fm(rpm, L); this.rpm = r0; this.pobreDin = p0; this.ab = t; this._deriva(this.map); return o;
+  }
+  // puxada completa: [{rpm, torque, cv}] + máximos
+  dinamometro(passo = 100) {
+    const c = []; let P = { cv: 0, rpm: 0 }, Q = { torque: 0, rpm: 0 };
+    for (let r = 800; r <= this.D.rpmMax; r += passo) { const torque = this.torqueEm(r, 1), cv = torque * r / RPM / 735.5; c.push({ rpm: r, torque, cv }); if (cv > P.cv) P = { cv, rpm: r }; if (torque > Q.torque) Q = { torque, rpm: r }; }
+    return { curva: c, pot: P, torque: Q };
+  }
+  passo(dt) { dt = Math.min(dt, 0.1); const k = Math.max(1, Math.ceil(dt / 0.0025)); for (let i = 0; i < k; i++) this._p(dt / k); }
+  _p(dt) {
+    const e = this.est, D = this.D, d = this._d, gira = this.arranque; this.t += dt; this.tEst += dt; this.tEsp += dt; this.tLig += dt;
+    const ab0 = this.ab; this.ab += (lim(this.acel, 0, 1) - this.ab) * Math.min(1, dt / 0.045); const dab = (this.ab - ab0) / dt;
+    this.lentoR += -this.lentoR * dt / 0.5 + (Math.random() - 0.5) * Math.sqrt(dt) * 0.30;
+    // bomba de aceleração: motor carburado parado e pedal bombado = afogado
+    if (!this.inj && dab > 0 && this.rpm < 350) this.afog = Math.min(1.3, this.afog + dab * dt * 0.17);
+    this.pobreDin += ((dab > 0.5 ? -Math.min(0.30, dab * 0.035) * (this.inj ? 0.2 : 1) : 0) - this.pobreDin) * Math.min(1, dt / 0.09);
+    // área de ar na lenta
+    let A = this._a0(e.lenta);
+    if (this.inj) {
+      const at = e.atuador;
+      if (this.ligado && this.ab < 0.03 && at > 0.3) this.iac = lim(this.iac + (e.lenta - this.rpm) * dt * 0.00032 * (1 + 2.4 * (1 - at)), -0.06, 0.13);
+      const pd = this.ligado && at > 0.3 ? lim((e.lenta - this.rpm) * 0.00007, -0.02, 0.03) : 0;
+      A = A * (at > 0.3 ? 1 : 0.70 + 0.10 * Math.sin(this.t * 1.9)) + (at > 0.3 ? this.iac : 0) + pd + (1 - e.tps) * 0.007 * Math.sin(this.t * 5.3) + (at > 0.3 ? 0.016 * deg(0.85, 0.35, at) * Math.sin(this.t * 2.6) : 0);
+    }
+    A = Math.max(0.004, A * (1 + this.lentoR * (this.inj ? 0.05 : this.tipo === 'boxer' ? 0.16 : 0.10)));
+    if (this.tLig < 2.2) A *= 1 + 0.30 * (1 - this.tLig / 2.2);
+    if (gira) A = Math.max(A, 0.03);
+    const alvo = this._enche(A + 3 * Math.pow(this.ab, 1.8), this.rpm); this.map += (alvo - this.map) * Math.min(1, dt / 0.05);
+    this._deriva(this.map);
+    // combustível
+    if (e.bomba < 0.3) this.cuba = Math.max(0, this.cuba - dt * (this.inj ? 1.4 : 0.16) * (this.rpm > 100 ? 1 : 0)); else if (this.rpm > 60) this.cuba = Math.min(1, this.cuba + dt * 1.5);
+    if (gira && this.ab > 0.85) this.afog = Math.max(0, this.afog - dt * 0.45); else if (this.rpm > 400) this.afog = Math.max(0, this.afog - dt * 0.6); else this.afog = Math.max(0, this.afog - dt * 0.012);
+    if (gira && this.vapor > 1.6 && this.cuba > 0.3 && this.rpm < 350) this.afog = Math.min(1.3, this.afog + dt * (this.inj ? 0.03 : 0.07) * (1 + 3 * d.ric));
+    // ---- virabrequim
+    this.fase += this.rpm / 120 * dt * this.n; let teve = 0;
+    while (this.fase >= 1) {
+      this.fase -= 1; this.cAt = (this.cAt + 1) % this.n; const c = this.ord[this.cAt]; let pf = this._pf[c]; teve = 1;
+      const comGas = this.cuba > 0.04 && e.cil[c].comb > 0.03;
+      if (comGas) this.vapor += (this.temp < 30 && !this.inj && this.afog < 0.1 ? 0.12 : 0.34) * Math.min(1, e.bomba + 0.35);
+      if (this.vapor < 1 || !this.chave || !comGas || d.semV) pf = 0;
+      if (this.rpm < 350) { if (d.a > 11) pf *= 0.35; if (d.a < -11) pf *= d.a < -14 ? 0 : 0.15; pf *= 0.93; if (d.mix < -0.35) pf *= 0.6; }
+      if (!gira) pf *= deg(0.18, 0.34, this.rpm / D.lenta.ideal);
+      if (D.corte && this.rpm > D.corte) pf = 0;
+      const ok = Math.random() < pf, irr = this.inj ? 0.05 : this.tipo === 'boxer' ? 0.13 : 0.09;
+      this.qAt = ok ? this._q[c] * (1 + (Math.random() - 0.5) * 2 * irr * (1 - 0.7 * this.map) - d.ric * 0.20 * Math.max(0, Math.sin(this.t * 13)) * (1 - this.map)) : 0;
+      if (ok && gira && d.a > 11 && this.rpm < 350) { this.qAt = -0.5; if (Math.random() < 0.4) this.nClac++; } // coice
+      if (ok) this.queimou = this.t;
+      this.ema[c] += ((ok ? 0 : 1) - this.ema[c]) * 0.09;
+      const cort = D.corte && this.rpm > D.corte;
+      if (this.chave && !ok && !cort && comGas && this.rpm > 120 && e.cil[c].comp > 0.2) this.crua = Math.min(4, this.crua + 0.5 * e.cil[c].comb);
+      else this.crua *= 0.985;
+      if (ok && this.chave) {
+        const fecha = this.rpm > D.lenta.ideal * 2 && this.ab < 0.05 ? 1 : 0;
+        const pp = (this.crua > 0.8 ? 0.0045 * this.crua : 0) + fecha * (0.02 * (1 - e.escape) + 0.03 * d.ric) + (d.a < -9 ? 0.0035 * -d.a * (0.3 + fecha) : 0);
+        if (Math.random() < pp && this.tEst > 0.25) { this.tEst = 0; this.nPop++; this.gPop = lim(0.5 + this.crua * 0.35, 0.5, 1.6); this.crua *= 0.2; }
+        if (!this.inj && this.tEsp > 0.28 && Math.random() < 0.05 * deg(0.28, 0.9, d.pob) * (1 + (dab > 0.5 ? 7 : 0)) + (d.a > 14 ? 0.004 : 0)) { this.tEsp = 0; this.nEsp++; this.qAt = -0.15; }
+      }
+    }
+    // ---- torque
+    const tb = curva(D.torque, this.rpm), tf0 = D.atrito[0] + D.atrito[1] * this.rpm, tf = this._tf(this.rpm) + this._fm(this.rpm, this.map);
+    const ind = (tb + tf0) * this.map * d.ig * (this.qAt || 0); this.tq += (ind - tf - this.tq) * Math.min(1, dt / 0.02);
+    let T = ind - (this.rpm > 1 ? tf * (this.rpm < 260 && !gira ? 2.2 : 1) : 0);
+    this.tqM += (ind - tf - this.tqM) * Math.min(1, dt / 0.28);
+    if (gira) {
+      if (e.bateria >= 0.3) { const f = D.arranque[1] * (0.35 + 0.65 * e.bateria); if (this.rpm < f) T += D.arranque[0] * (0.25 + 0.75 * e.bateria) * (1 - this.rpm / f) * (1 + 0.12 * Math.cos(this.fase * 6.283)); }
+      else if (e.bateria > 0.06 && this.rpm < 60) { this.tClac -= dt; if (this.tClac <= 0) { this.nClac++; this.tClac = 0.11 + 0.3 * (0.3 - e.bateria); } }
+      if (e.bateria < 0.3 && this.rpm < 60) T = 0;
+    }
+    if (this.carga > 0) T -= this.carga * D.torqueMax.kgfm * 9.81 * Math.pow(this.rpm / D.torqueMax.rpm, 1.5) * (this.rpm > D.lenta.ideal * 0.8 ? 1 : 0);
+    if (this.rpmImposta != null && this.ligado) this.rpm += (this.rpmImposta - this.rpm) * Math.min(1, dt / 0.03);
+    else this.rpm = Math.max(0, this.rpm + T / D.inercia * RPM * dt);
+    if (!gira && this.rpm < 45) this.rpm = 0;
+    if (!this.ligado && this.rpm > D.lenta.ideal * 0.62 && this.t - this.queimou < 0.1) { this.ligado = true; this.tLig = 0; }
+    if (this.ligado && (this.rpm < 170 || (!this.chave))) this.ligado = false;
+    if (this.rpm === 0) { this.crua = 0; this.vapor = 0; this.iac = 0; }
+    // ---- temperatura (tempo de jogo, bem mais rápido que o real)
+    const fri = Math.min(deg(0.1, 0.5, e.correia), e.arref), girando = this.rpm > 300;
+    const tAlvo = girando ? D.temp.ideal + 9 * this.map * this.rpm / D.rpmMax + 1.6 * Math.max(0, -d.a) * (0.5 + 0.5 * this.map) + 0.8 * Math.max(0, d.a - 5) + 16 * d.pob * this.map + (1 - fri) * 62 : 25;
+    this.temp += (tAlvo - this.temp) * dt / (girando ? 22 : 240);
+    // ---- leituras suavizadas
+    const inst = this.rpm > 100 ? 29.9 * (1 - (this.tipo === 'boxer' ? 0.35 : 0.24) - (this.tipo === 'boxer' ? 0.65 : 0.76) * this.map) : 0; let mf = 0; for (const x of this.ema) mf += x; mf /= this.n;
+    const vA = Math.max(0, inst - (this.ligado ? 6 * mf * (0.7 + 0.3 * Math.sin(this.t * 9)) + 0.32 * Math.max(0, -d.a) + 2 * d.pob + 1.4 * d.ric : 0)); this.vac += (vA - this.vac) * Math.min(1, dt / 0.12);
+    const base = { boxer: 0.07, seis: 0.045, injet: 0.018 }[this.tipo], baixo = 1 - 0.65 * deg(900, 3000, this.rpm);
+    let des = 0, mq = 0; for (let c = 0; c < this.n; c++) mq += this._q[c] / this.n; for (let c = 0; c < this.n; c++) des += Math.abs(this._q[c] - mq) / this.n;
+    const tr = this.rpm < 60 ? 0 : !this.ligado ? 0.3 : (base + 1.25 * Math.sqrt(mf) * (this.n === 4 ? 0.72 : 0.62) * (mf > 0.02 ? 1 : 0.4) + 0.5 * des + 0.16 * d.ric + 0.2 * d.pob + 0.25 * e.bateMotor) * baixo; this.trem += (lim(tr, 0, 1) - this.trem) * Math.min(1, dt / 0.2);
+    this.pn += ((this.ligado ? d.pino : 0) - this.pn) * Math.min(1, dt / 0.08);
+  }
+  // por que não pega / por que morreu: 'chave','bateria','faisca','combustivel','afogado','ponto','compressao','mistura' ou null
+  get motivo() {
+    const e = this.est, d = this._d; if (this.ligado) return null; const m = f => Math.max(...e.cil.map(f));
+    if (e.bateria < 0.3) return 'bateria'; if (d.en < 0.25 || m(c => c.faisca) < 0.25) return 'faisca';
+    if (e.bomba < 0.3 || m(c => c.comb) < 0.15) return 'combustivel'; if (this.afog > 0.72) return 'afogado';
+    if (Math.abs(d.a) > 11) return 'ponto'; if (m(c => c.comp) < 0.4) return 'compressao'; if (Math.abs(d.mix) > 0.85) return 'mistura';
+    return this.chave ? null : 'chave';
+  }
+  leitura() {
+    const d = this._d, e = this.est, on = this.ligado, mc = Math.min(...e.cil.map(c => c.comp)), falhas = []; if (this.rpm > 60 && this.chave) this.ema.forEach((x, i) => { if (x > 0.35) falhas.push(i); });
+    const ac = 0.35 + 0.65 * Math.max(this.map, this.ab);
+    const estouro = this.tEst < 0.15 || this.tEsp < 0.15, torque = on ? this.tqM : 0;
+    return {
+      rpm: this.rpm, tremor: this.trem, vacuo: this.vac, temp: this.temp, torque, pot: Math.max(0, torque * this.rpm / RPM / 735.5), estouro, espirro: this.tEsp < 0.15, pino: this.pn, falhas,
+      fumaca: { preta: on ? lim(1.05 * deg(0.15, 0.95, d.ric) * ac * 1.4, 0, 1) : 0, azul: on ? lim((1 - deg(0.45, 0.82, mc)) * ac + 0.25 * e.bateMotor * ac, 0, 1) : 0, branca: on ? lim(0.35 * deg(55, 20, this.temp) + deg(D_al(this), D_al(this) + 20, this.temp), 0, 1) : 0 },
+      suavidade: on ? lim(1 - this.trem * 1.15 - 0.25 * this.pn - 0.12 * Math.max(...this._tec) - (this.tEst < 1 ? 0.1 : 0) - 0.15 * (1 - e.escape), 0, 1) : 0,
+      pontoEf: d.pontoEf, mistEf: d.mix, afogado: this.afog, luzBateria: this.chave && (!on || e.correia < 0.25), ligado: on, motivo: this.motivo
+    };
+  }
+  // parâmetros que o núcleo de som recebe
+  audio() {
+    const d = this._d, e = this.est;
+    return {
+      tipo: this.tipo, rpm: this.rpm, carga: this.map, acel: this.ab, pino: this.pn, rico: lim(deg(0.2, 1, d.ric), 0, 1), pobre: lim(d.pob, 0, 1), atraso: lim(-d.a / 16, 0, 1), furo: 1 - e.escape,
+      correia: e.correia < 0.04 ? 0 : lim((1 - e.correia) * 1.25 - 0.12, 0, 1) * (0.5 + 0.5 * Math.min(1, this.map + (this.arranque || this.tLig < 1.5 ? 0.7 : 0))), bate: e.bateMotor,
+      motorArr: this.arranque && e.bateria >= 0.3 && this.rpm < this.D.arranque[1] * 1.6 ? 1 : 0,
+      queima: this.chave && this.rpm > 60 && this.t - this.queimou < 0.35 ? 1 : 0, pf: this.D.corte && this.rpm > this.D.corte ? this._pf.map(() => 0) : this._pf.slice(), q: this._q.slice(), tec: this._tec.slice(), vaz: e.cil.map(c => lim((0.75 - c.comp) / 0.6, 0, 1))
+    };
+  }
+}
+const D_al = m => m.D.temp.alerta;
+
+/* ===================== SAÍDA DE ÁUDIO ===================== */
+export class Som {
+  constructor() { this.ctx = null; this.no = null; this.modo = 'parado'; this._mudo = false; this._sala = 1; this._fila = []; this._c = {}; this._pr = null; }
+  // chame DENTRO do gesto (pointerup/touchend/click). Pode chamar de novo a cada toque: só retoma o contexto.
+  iniciar() {
+    if (this.ctx) { this._acorda(); return this._pr; }
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) { this.modo = 'sem'; return Promise.resolve(false); }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* só Safari novo */ }
+    let ctx; try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); } this.ctx = ctx;
+    // destrava o iOS com um buffer mudo tocado no próprio gesto
+    try { const b = ctx.createBuffer(1, 1, ctx.sampleRate), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) { /* segue */ }
+    this._acorda();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) { const p = this.ctx.suspend(); p && p.catch && p.catch(() => {}); } else this._acorda(); });
+    return this._pr = this._liga(ctx);
+  }
+  _acorda() { const c = this.ctx; if (c && c.state !== 'running') { try { const p = c.resume(); p && p.catch && p.catch(() => {}); } catch (e) { /* espera outro gesto */ } } }
+  async _liga(ctx) {
+    if (ctx.audioWorklet && globalThis.AudioWorkletNode) {
+      let u = null;
+      try {
+        u = URL.createObjectURL(new Blob([FONTE()], { type: 'application/javascript' }));
+        await ctx.audioWorklet.addModule(u);
+        const no = new AudioWorkletNode(ctx, 'oficina-motor', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+        no.onprocessorerror = () => { try { no.disconnect(); } catch (e) { /* já solto */ } this._reserva(ctx); };
+        this._manda = m => no.port.postMessage(m); no.connect(ctx.destination); this.no = no; this.modo = 'worklet';
+      } catch (e) { this._reserva(ctx); }
+      if (u) URL.revokeObjectURL(u);
+    } else this._reserva(ctx);
+    this._par({ vol: this._mudo ? 0 : 1, sala: this._sala }); const f = this._fila; this._fila = []; if (f.length) this._manda({ e: f }); return true;
+  }
+  _reserva(ctx) {
+    const nu = criaNucleo(ctx.sampleRate), no = ctx.createScriptProcessor(2048, 0, 2);
+    no.onaudioprocess = ev => { const o = ev.outputBuffer, L = o.getChannelData(0), R = o.getChannelData(1); nu.bloco(L, R, L.length); };
+    this._manda = m => { if (m.p) nu.param(m.p); if (m.e) m.e.forEach(nu.aciona); };
+    no.connect(ctx.destination); this.no = no; this.modo = 'reserva'; this._par({ vol: this._mudo ? 0 : 1, sala: this._sala });
+  }
+  _par(p) { if (this._manda) this._manda({ p }); }
+  // chame uma vez por quadro, depois de motor.passo(dt). atualizar(null) silencia o motor (tela sem motor).
+  atualizar(m) {
+    if (!this._manda) return;
+    if (!m) { if (this._m) this._par({ rpm: 0, motorArr: 0, queima: 0 }); this._m = null; return; }
+    const e = []; if (this._m !== m) { this._m = m; this._c = { p: m.nPop, s: m.nEsp, c: m.nClac, a: m.arranque }; }
+    const c = this._c;
+    if (m.nPop !== c.p) e.push({ t: 'pop', g: m.gPop }); if (m.nEsp !== c.s) e.push({ t: 'espirro', g: 1 }); if (m.nClac !== c.c || (m.arranque && !c.a && m.est.bateria > 0.06)) e.push({ t: 'ef', nome: 'clac' });
+    c.p = m.nPop; c.s = m.nEsp; c.c = m.nClac; c.a = m.arranque;
+    this._manda(e.length ? { p: m.audio(), e } : { p: m.audio() });
+  }
+  mudo(b) { this._mudo = !!b; this._par({ vol: b ? 0 : 1 }); }
+  // eco da oficina: 1 dentro, 0 na estrada
+  sala(v) { this._sala = v; this._par({ sala: v }); }
+  efeito(nome, o) {
+    const ev = { t: 'ef', nome, o: o || {} }; if (nome === 'buzina' && !ev.o.tipo && this._m) ev.o = Object.assign({}, ev.o, { tipo: this._m.tipo });
+    if (this._manda) this._manda({ e: [ev] }); else if (this.ctx && this._fila.length < 8) this._fila.push(ev);
+  }
+}
