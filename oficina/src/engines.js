@@ -2,6 +2,7 @@
 // Peças: group na identidade; geometria e parafusos no mesmo referencial do motor.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { DIESEL3D, PECAS_D, INFO_D } from './diesel3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const v = a => (a && a.isVector3 ? a.clone() : V(a[0], a[1], a[2]));
@@ -1131,7 +1132,8 @@ function carbOHC(E, { YD, CY, Z, yb, yt, plug }) {
   bombaMec(E, { px: -.086, py: .085, pz: .025, cano: [[-.152, .15, .03], [-.165, .20, .05], [-.225, .26, .07], [cx, y + .062, .11], [cx, y + .072, .074]] });
 }
 
-export function buildEngine(tipo) { return tipo === 'boxer' ? boxer() : /^(quatro|mpi|cinco|ohc)$/.test(tipo) ? quatroLinha(tipo) : seisLinha(tipo === 'injet', tipo === 'ohv'); }
+export { Motor3D, Saco, cyl, box, rbox, lathe, sph, tor, tubo, polyR, ret, furo, ext, correiaGeo, arco, ZD, XD, RX, RY, quatDir, ruido };
+export function buildEngine(tipo) { return DIESEL3D[tipo] ? DIESEL3D[tipo]() : tipo === 'boxer' ? boxer() : /^(quatro|mpi|cinco|ohc)$/.test(tipo) ? quatroLinha(tipo) : seisLinha(tipo === 'injet', tipo === 'ohv'); }
 
 /* ================= INFORMAÇÕES ================= */
 const LISTA = {
@@ -1141,6 +1143,7 @@ const LISTA = {
   quatro: 'tubo_ar filtro corpo_borb tps atuador_ml coletor flauta bico1 bico2 bico3 bico4 bobina vela1 vela2 vela3 vela4 cabo1 cabo2 cabo3 cabo4 correia alternador ventoinha polia sensor_temp sensor_rot sonda bomba_agua tampa_valv balancins cabecote escapamento radiador filtro_oleo medidor_ar'.split(' '),
 };
 LISTA.mpi = LISTA.quatro.map(k => k === 'medidor_ar' ? 'sensor_map' : k).concat('sensor_ar');
+for (const t in PECAS_D) LISTA[t] = PECAS_D[t];
 export const PECAS = LISTA;
 export const ORDEM = { boxer: [1, 4, 3, 2], seis: [1, 5, 3, 6, 2, 4], injet: [1, 5, 3, 6, 2, 4], quatro: [1, 3, 4, 2], mpi: [1, 3, 4, 2], ohc: [1, 3, 4, 2], ohv: [1, 3, 4, 2], cinco: [1, 2, 4, 5, 3] };
 const vs = (p, n) => Array.from({ length: n }, (_, i) => p + (i + 1)), C4 = vs('cabo', 4), C6 = vs('cabo', 6), V6 = vs('vela', 6), V4 = vs('vela', 4);
@@ -1207,12 +1210,13 @@ const D = {
   Object.assign(D.filtro[2], { ohc: [] }); D.coletor[2].ohc = ['carburador']; D.bobina[2].ohc = ['tampa_dist']; D.tampa_valv[2].ohc = ['filtro']; D.cabecote[2].ohc = sem(D.cabecote[2].ohc, /bobina/).concat('distribuidor');
   delete D.medidor_ar[2].mpi; D.filtro[2].mpi = ['tubo_ar', 'sensor_ar']; D.coletor[2].mpi.push('sensor_map');
   D.vela[2].cinco = ['bobina']; delete D.cabo[2].cinco; D.bobina[2].cinco = []; D.tampa_valv[2].cinco = ['bobina']; }
+Object.assign(D, INFO_D.novas); for (const id in INFO_D.antes) Object.assign(D[id][2], INFO_D.antes[id]);
 // traz tanto o id base ('vela') quanto os ids numerados ('vela1'), estes já com 'antes' resolvido
 export const PECA_INFO = {};
 for (const [id, [n, d, antes]] of Object.entries(D)) {
   const lim = o => Object.fromEntries(Object.entries(antes).map(([t, a]) => [t, a.map(k => k.replace('#', o).replace('@', o < 3 ? 'd' : 'e'))]));
   PECA_INFO[id] = { n, d, antes: lim('') };
-  if (/^(vela|cabo|bico|pistao)$/.test(id)) for (let i = 1; i <= 6; i++) { const a = lim(i); if (i > 4) { delete a.boxer; delete a.quatro; delete a.mpi; delete a.ohv; delete a.ohc; if (i > 5) delete a.cinco; } PECA_INFO[id + i] = { n, d, antes: a }; }
+  if (/^(vela|cabo|bico|pistao|cano)$/.test(id)) for (let i = 1; i <= 6; i++) { const a = lim(i); if (i > 4) { delete a.boxer; delete a.quatro; delete a.mpi; delete a.ohv; delete a.ohc; if (i > 5) delete a.cinco; } PECA_INFO[id + i] = { n, d, antes: a }; }
 }
 // ids concretos que precisam sair antes de `id` naquele tipo de motor
 export const antesDe = (tipo, id) => (PECA_INFO[id]?.antes[tipo] || []).slice();

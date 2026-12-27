@@ -1,9 +1,11 @@
 /* Trem de força do modo Realista: motor, embreagem, câmbio e pneus. Usado na reta e no circuito */
-import {DIANT} from './dados.js';
+import {DIANT,DIESEL} from './dados.js';
 const cl=(v,a,b)=>v<a?a:v>b?b:v,PI=Math.PI,R=Math.random;
 export const muT=T=>T<70?.86+.14*cl((T-25)/45,0,1):T<108?1:1-.22*cl((T-108)/34,0,1);
 export function criaTrem(q){const k=q.k,D=q.dados,T0=D.torqueMax.kgfm*9.81,LQ=q.liq,lim=D.rpmMax,le=()=>q.eng.est.lenta,I=D.inercia*1.15,W=30/PI,RX=q.rx,dia=DIANT(q.c.t),NOTA={sinc:0};
- const t={mar:0,emb:0,auto:0,preso:0,wt:0,slip:0,F:0,pat:0,Tp:q.car.userData.frio||32,cheiro:0,gastoE:0,morto:0,alvoEmb:0,wE:0,giroMax:0,
+ /* caminhão vazio e trator saem numa marcha que não patina */
+ const dz=DIESEL(q.c.t),sai=dz?Math.min(k.g.length-1,1+Math.max(0,k.g.findIndex(g=>T0*LQ*g*k.f*.9/k.r<k.m*9.81*.46))):1;
+ const t={sai,mar:0,emb:0,auto:0,preso:0,wt:0,slip:0,F:0,pat:0,Tp:q.car.userData.frio||32,cheiro:0,gastoE:0,morto:0,alvoEmb:0,wE:0,giroMax:0,
   /* passar marcha: sem embreagem arranha e não entra */
   marcha(d,v){const n=t.mar+d;if(n<0||n>k.g.length)return 0;const rr=n?v/k.r*60/(2*PI)*k.g[n-1]*k.f:0;if(!t.auto){if(n==0){if(t.emb<.5&&Math.abs(t.Tc||0)>T0*.6){q.ef('pancada',{g:.4})}t.mar=0;q.ef('encaixa');return 1}
     const dif=Math.abs(rr-q.eng.rpm);if(t.emb<.6&&!(dif<220&&v>2)&&q.eng.ligado){q.ef('arranha',{g:.9});RX.sinc[n-1]=Math.min(1,RX.sinc[n-1]+.01);q.gasta&&q.gasta('sinc'+n,.02);if(!t.av){t.av=1;q.diz('Arranhou: pise na embreagem antes de trocar.',3)}return 0}}
@@ -21,13 +23,13 @@ export function criaTrem(q){const k=q.k,D=q.dados,T0=D.torqueMax.kgfm*9.81,LQ=q.
     const dw=r-wt;if(t.preso&&Math.abs(T)<cap&&Math.abs(dw)<60){t.wE=wt;t.Tc=T;F=T*tr*.9/k.r;t.slip=0}
     else{t.preso=0;const Tc=Math.sign(dw||1)*cap;t.Tc=Tc;const r1=r+(T-Tc)/I*W*h;if((r1-wt)*dw<=0){t.preso=1;t.wE=wt}else t.wE=Math.max(0,r1);t.slip=Math.abs(dw);F=Tc*tr*.9/k.r;const E=Math.abs(Tc*dw/W)*h;t.gastoE+=E;t.cheiro=Math.min(4,t.cheiro+E/60000)}
     if(t.auto&&t.wE<le()*.72&&wt<le())t.wE=le()*.72;
-    e.rpmImposta=Math.max(0,t.wE);e.engrenado=1;e.acel=x;e.carga=x?cl(Math.abs(F)/3500+.3,0,1):.1;t.giroMax=t.wE;
+    e.rpmImposta=Math.max(0,t.wE);e.engrenado=1;e.acel=x;e.carga=x?cl(Math.abs(F)/(dz?k.m*2.6:3500)+.3,0,1):.1;t.giroMax=t.wE;
     if(t.wE<le()*.42&&!t.auto){e.desliga();e.rpmImposta=null;t.wE=0;t.morto=1;q.ef('pancada',{g:.8});q.morreu&&q.morreu()}
     /* garfo gasto: a marcha escapa */
     if(RX.escapa>.3&&ped>.6&&t.mar>1&&R()<h*RX.escapa*.35){t.mar=0;q.ef('pancada',{g:.5});q.diz('A marcha escapou sozinha.',3)}}
    t.cheiro=Math.max(0,t.cheiro-h*.12);if(t.cheiro>2.4&&!t.avC){t.avC=1;q.diz('Cheiro de queimado: a embreagem está patinando.',4)}
    /* aderência: pneu frio escorrega, quente gruda, fervendo solta */
-   const mu=.86*(q.grip||1)*RX.pneu*muT(t.Tp);t.mu=mu;const ad=k.m*9.81*(q.c.t=='boxer'?.62:dia?.54:.5)*mu;const lat=t.lat||0,lv=Math.sqrt(Math.max(.08,1-lat*lat));t.pat=0;if(Math.abs(F)>ad*lv){t.pat=1;const ex=Math.abs(F)-ad*lv;F=Math.sign(F)*ad*lv*.93;t.Tp+=ex*h*.0042}
+   const mu=.86*(q.grip||1)*RX.pneu*muT(t.Tp);t.mu=mu;const ad=k.m*9.81*(q.c.t=='boxer'?.62:q.c.mod=='valmet'?.66:dia?.54:.5)*mu;const lat=t.lat||0,lv=Math.sqrt(Math.max(.08,1-lat*lat));t.pat=0;if(Math.abs(F)>ad*lv){t.pat=1;const ex=Math.abs(F)-ad*lv;F=Math.sign(F)*ad*lv*.93;t.Tp+=ex*h*.0042*(dz?1200/k.m:1)}
    t.Tp+=(Math.abs(F)*v*1.1e-6+fre*v*.10+lat*lat*v*.13)*h*2.2-(t.Tp-26)*h*(.012+v*.0009);t.Tp=cl(t.Tp,20,150);
    return F},
   /* barulhos de câmbio, diferencial e roda */

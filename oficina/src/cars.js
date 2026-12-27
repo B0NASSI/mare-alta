@@ -1,6 +1,8 @@
 // Carros do Mecânica Real. Tudo procedural: casca por seções, recortes por polígono, frisos projetados na lataria.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { VEIC1, INFO1 } from './pesados1.js';
+import { VEIC2, INFO2 } from './pesados2.js';
 
 const V3 = THREE.Vector3, { sin, cos, PI, abs, min, max, hypot, sqrt } = Math;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -418,6 +420,7 @@ export const CAR_INFO = {
   marea: { nome: 'Marea HLX 2.0 20V (1999)', L: 4.39, W: 1.74, H: 1.42, WB: 2.54, massa: 1290, cx: .32, area: 2.05, R: .305, motor: 'cinco', engineAt: 'frente', cores: [{ n: 'Azul metálico', c: '#1b3358' }, { n: 'Prata metálico', c: '#b3b7ba' }, { n: 'Vermelho metálico', c: '#7a1219' }, { n: 'Verde metálico', c: '#1e4640' }, { n: 'Preto', c: '#0d0e10' }, { n: 'Cinza metálico', c: '#565b61' }, { n: 'Branco', c: '#eeeeea' }] },
 };
 
+Object.assign(CAR_INFO, INFO1, INFO2);
 const CARS = {
   /* ===== FUSCA ===== */
   besouro() {
@@ -1131,15 +1134,19 @@ function fin(b, id, o) {
     const m = new THREE.Mesh(toGeo({ p, n, u }), S('#ffffff', .35, .15, { map: tx, alphaTest: .4 })); m.name = 'placas'; G.add(m); U.plate = m;
   }
   // rodas
-  const w = wheelGeo(TW(id), o.R, o.wid), geos = Object.entries(w.bk).map(([k, v]) => [k, toGeo(v)]); U.wheels = [];
-  for (const [x, z] of [[o.FX, 1], [o.FX, -1], [o.RX, 1], [o.RX, -1]]) { const g = new THREE.Group(), i = new THREE.Group(); g.position.set(x, o.R, z * o.tf); if (z < 0) i.rotation.y = PI; for (const [k, q] of geos) { const m = new THREE.Mesh(q, M[k]); m.castShadow = k === 'tire'; m.name = 'roda_' + k; i.add(m); } g.add(i); G.add(g); U.wheels.push(g); }
+  // caminhões e trator: o.rodas = [{x,z,R,geos:[[material,BufferGeometry]],vira?}] (z já com o sinal do lado; geometria modelada para o lado +z)
+  if (o.rodas) { U.wheels = []; for (const r of o.rodas) { const g = new THREE.Group(), i = new THREE.Group(); g.position.set(r.x, r.R, r.z); if (r.z < 0) i.rotation.y = PI; for (const [k, q] of r.geos) { const m = new THREE.Mesh(q, typeof k === 'string' ? M[k] : k); m.castShadow = k === 'tire'; m.name = 'roda_' + k; i.add(m); } g.add(i); g.userData.R = r.R; G.add(g); U.wheels.push(g); } }
+  const w = o.rodas ? { bk: {} } : wheelGeo(TW(id), o.R, o.wid), geos = Object.entries(w.bk).map(([k, v]) => [k, toGeo(v)]); if (!o.rodas) U.wheels = [];
+  if (!o.rodas) for (const [x, z] of [[o.FX, 1], [o.FX, -1], [o.RX, 1], [o.RX, -1]]) { const g = new THREE.Group(), i = new THREE.Group(); g.position.set(x, o.R, z * o.tf); if (z < 0) i.rotation.y = PI; for (const [k, q] of geos) { const m = new THREE.Mesh(q, M[k]); m.castShadow = k === 'tire'; m.name = 'roda_' + k; i.add(m); } g.add(i); G.add(g); U.wheels.push(g); }
   Object.assign(U, { id, wheelR: o.R, length: info.L, width: info.W, height: info.H, engineAt: info.engineAt, tail: o.tail, lamps: [M.lamp, M.lamp2], tails: [M.red], sinais: [M.amber, M.smoke], glass: M.glass, uvMetros: side, paint2, blusaUV: blusa });
   // pinta a "blusa" (só Kombi) num canvas usado como mapa: usa os triângulos uv
   U.pintarBlusa = (ctx, W, H = W, cor = info.blusa) => { if (!blusa.length) return false; ctx.fillStyle = ctx.strokeStyle = cor; ctx.lineWidth = 1.5; ctx.beginPath(); for (const t of blusa) { ctx.moveTo(t[0][0] * W, (1 - t[0][1]) * H); ctx.lineTo(t[1][0] * W, (1 - t[1][1]) * H); ctx.lineTo(t[2][0] * W, (1 - t[2][1]) * H); ctx.closePath(); } ctx.fill(); ctx.stroke(); return true; };
   return G;
 }
 
+export { B, fin, S, mats, toGeo, pf, rpoly, circ, crv, openS, mz, grow, rbox, latheZ, plate2, shell, arch, windowS, windowY, windowX, bumper, blade, seats, wheelSt, wiper, handle, mirror, plate, roundLamp, interior, wheelGeo, farolP, escapeT, loft, lerp, clamp, smooth };
 export function buildCar(id, opts = {}) {
+  if (!CARS.jacare) { Object.assign(CARS, VEIC1, VEIC2); }
   if (!CARS[id]) throw new Error('carro desconhecido: ' + id);
   const g = CARS[id](), U = g.userData, info = CAR_INFO[id], cor = info.cores[0].c;
   let p = opts.paint;
