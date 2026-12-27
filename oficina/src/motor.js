@@ -521,7 +521,7 @@ export class Motor {
     const estouro = this.tEst < 0.15 || this.tEsp < 0.15, torque = on ? this.tqM : 0;
     return {
       rpm: this.rpm, tremor: this.trem, vacuo: this.vac, temp: this.temp, torque, pot: Math.max(0, torque * this.rpm / RPM / 735.5), estouro, espirro: this.tEsp < 0.15, pino: this.pn, falhas,
-      fumaca: { preta: on ? lim(1.05 * deg(0.15, 0.95, d.ric) * ac * 1.4, 0, 1) : 0, azul: on ? lim((1 - deg(0.45, 0.82, mc)) * ac + 0.25 * e.bateMotor * ac, 0, 1) : 0, branca: on ? lim(0.35 * deg(55, 20, this.temp) + deg(D_al(this), D_al(this) + 20, this.temp), 0, 1) : 0 },
+      fumaca: { preta: on ? lim(1.05 * deg(0.15, 0.95, d.ric) * ac * 1.4, 0, 1) : 0, azul: on ? lim((1 - deg(0.45, 0.82, mc)) * ac + 0.25 * e.bateMotor * ac + 0.75 * (e.anel || 0) * ac, 0, 1) : 0, branca: on ? lim(0.35 * deg(55, 20, this.temp) + deg(D_al(this), D_al(this) + 20, this.temp), 0, 1) : 0 },
       suavidade: on ? lim(1 - this.trem * 1.15 - 0.25 * this.pn - 0.12 * Math.max(...this._tec) - (this.tEst < 1 ? 0.1 : 0) - 0.15 * (1 - e.escape), 0, 1) : 0,
       pontoEf: d.pontoEf, mistEf: d.mix, afogado: this.afog, luzBateria: this.chave && (!on || e.correia < 0.25), ligado: on, motivo: this.motivo
     };

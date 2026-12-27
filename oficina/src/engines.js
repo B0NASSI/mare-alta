@@ -126,7 +126,7 @@ function polyR(pts, r) {
 }
 const ret = (w, h, r) => polyR([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r);
 function furo(shape, x, y, r) { const n = r > .06 ? 36 : r > .02 ? 28 : 16; shape.holes.push(new THREE.Path(Array.from({ length: n }, (_, i) => new THREE.Vector2(x + Math.cos(-i / n * TAU) * r, y + Math.sin(-i / n * TAU) * r)))); return shape; }
-function ext(shape, depth, bevel = 0, cs = 3, bs = 1) {
+function ext(shape, depth, bevel = 0, cs = 3, bs = 1) { if (Array.isArray(shape)) { const S = new THREE.Shape(); shape.forEach((q, k) => k ? S.lineTo(q[0], q[1]) : S.moveTo(q[0], q[1])); S.closePath(); shape = S; }
   const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(depth - 2 * bevel, .0001), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: bs, curveSegments: cs });
   g.translate(0, 0, -Math.max(depth - 2 * bevel, .0001) / 2); return vinco(g, .85);
 }
@@ -368,43 +368,92 @@ class Motor3D {
 }
 const ZD = { d: [0, 0, 1] }, XD = { d: [1, 0, 0] };
 
+
+/* ================= INTERNOS ================= */
+const arco = (r, a0, a1, n = 14) => Array.from({ length: n + 1 }, (_, i) => [Math.cos(a0 + (a1 - a0) * i / n) * r, Math.sin(a0 + (a1 - a0) * i / n) * r]);
+// biela em I, do pino (A) ao colo do virabrequim (B), no plano xy
+function biela(s, m, A, B, z, rc) {
+  const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy), q = [0, 0, Math.atan2(dy, dx) + PI / 2], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, z];
+  s.add(m.aco, rbox(.017, L - rc * 1.4, .011, .003), M, q); s.add(m.acoEsc, box(.009, L - rc * 2.4, .0125), M, q);
+  s.add(m.aco, cyl(.0165, .0165, .022, 22), [...A, z], ZD); s.add(m.aco, cyl(rc + .010, rc + .010, .021, 30), [...B, z], ZD);
+  const u = [-dy / L, dx / L], d = [dx / L, dy / L];
+  for (const e of [-1, 1]) { const P = [B[0] + u[0] * e * (rc + .009), B[1] + u[1] * e * (rc + .009)]; s.add(m.aco, rbox(.013, .036, .019, .003), [...P, z], q); s.paraf([P[0] + d[0] * .018, P[1] + d[1] * .018, z], [d[0], d[1], 0], { r: .0055 }); }
+}
+const gPistao = (R, h, hs) => lathe([[0, 0], [R - .001, 0], [R, -.001], [R, -.005], [R - .003, -.0052], [R - .003, -.0072], [R, -.0074], [R, -.0108], [R - .003, -.011], [R - .003, -.013], [R, -.0132], [R, -.0166], [R - .003, -.0168], [R - .003, -.020], [R, -.0202], [R - .0004, -hs], [R - .004, -hs], [R - .004, -h * .6], [0, -h * .6]].reverse(), 34);
+function pistao3d(s, m, R, top, x, z, d) { const q = d ? { d } : null; s.add(m.aluEsc, gPistao(R, .05, .058), [x, top, z], q); for (const y of [-.0062, -.012, -.0184]) s.add(m.aco, tor(R - .0012, .0011, 4, 40).rotateX(PI / 2), d ? [x + d[0] * y, top, z] : [x, top + y, z], q); s.add(m.escuro, cyl(R * .68, R * .68, .0008, 26), d ? [x + d[0] * .0002, top, z] : [x, top + .0002, z], q); }
+function virab(s, m, { zs, pinos, jz, rm, rp, pw, frente, tras, raio }) { // colos fixos, moentes e contrapesos
+  for (const z of jz) { s.add(m.usin, cyl(rm, rm, .03, 34), [0, 0, z], ZD); s.add(m.escuro, cyl(.0032, .0032, .001, 8), [0, rm, z]); }
+  zs.forEach((z, i) => { const [x, y] = pinos[i], a = Math.atan2(y, x); s.add(m.usin, cyl(rp, rp, .026, 30), [x, y, z], ZD);
+    const w = polyR([[raio + rp * .95, -.022], [raio + rp * .95, .022], [.012, .036], [-.02, .062], [-.058, .046], [-.068, 0], [-.058, -.046], [-.02, -.062], [.012, -.036]], .012);
+    for (const e of [-1, 1]) s.add(m.ferro, ext(w, pw, .0015), [0, 0, z + e * (.0135 + pw / 2)], [0, 0, a]); });
+  s.add(m.usin, cyl(.0175, .0175, .06, 24), [0, 0, frente], ZD); s.add(m.usin, cyl(.044, .044, .014, 34), [0, 0, tras], ZD);
+}
+function embVol(E, m, { zv, R, zp, rp, nb, porca }) { // volante, disco e platô
+  const v = E.peca('volante', [0, 0, -.26]); v.add(m.ferro, cyl(R, R, .021, 52), [0, 0, zv], ZD); v.add(m.acoEsc, cyl(R + .005, R + .005, .0095, 60), [0, 0, zv + .0015], ZD); v.add(m.usin, lathe([[.05, 0], [R * .84, 0], [R * .84, .0008], [.05, .0008]], 44), [0, 0, zv - .0106], { d: [0, 0, -1] });
+  if (porca) { v.add(m.aco, cyl(.034, .034, .004, 30), [0, 0, zv - .012], ZD); v.paraf([0, 0, zv - .014], [0, 0, -1], { r: .021 }); }
+  else for (let i = 0; i < 6; i++) v.paraf([Math.cos(i * TAU / 6) * .032, Math.sin(i * TAU / 6) * .032, zv - .011], [0, 0, -1], { r: .0065 });
+  const e = E.peca('embreagem', [0, 0, -.40]); e.add(m.papel, lathe([[R * .5, -.004], [R * .8, -.004], [R * .8, .004], [R * .5, .004], [R * .5, -.004]], 40), [0, 0, zp + .004], ZD); e.add(m.acoEsc, cyl(R * .5, R * .5, .003, 32), [0, 0, zp + .004], ZD);
+  e.add(m.acoEsc, lathe([[0, .002], [R * .2, .002], [R * .36, .018], [R * .62, .025], [R * .74, .007], [R * .86, .004], [R * .86, 0]], 38), [0, 0, zp], { d: [0, 0, -1] });
+  for (let i = 0; i < 12; i++) { const a = i * TAU / 12; e.add(m.aco, box(R * .24, .0035, .0018), [Math.cos(a) * R * .32, Math.sin(a) * R * .32, zp - .0165], [0, 0, a]); }
+  for (let i = 0; i < nb; i++) { const a = i * TAU / nb + .3; e.paraf([Math.cos(a) * rp, Math.sin(a) * rp, zp - .005], [0, 0, -1], { r: .0065 }); }
+}
+function internosLinha(E, { n, Z, YD, R, RC, LB, HC, fase, esp, zv, Rv, zp, rp, jr, ry, frente, tras, xb, pk }) {
+  const m = E.m, pinos = fase.map(a => [Math.sin(a) * RC, Math.cos(a) * RC]), zs = pinos.map((_, i) => Z(i)), jz = Array.from({ length: n + 1 }, (_, i) => Z(0) + esp / 2 - i * esp);
+  for (let i = 0; i < n; i++) { const s = E.peca('pistao' + (i + 1), [0, .36, 0]), [x, y] = pinos[i], py = y + Math.sqrt(LB * LB - x * x); pistao3d(s, m, R, py + HC, 0, zs[i]); biela(s, m, [0, py], [x, y], zs[i], ry); }
+  const v = E.peca('virabrequim', [0, -.32, 0]); virab(v, m, { zs, pinos, jz, rm: jr, rp: ry, pw: Math.max(.009, (esp - .026 - .03) / 2 - .001), frente, tras, raio: RC }); for (const z of [jz[0], jz[n]]) v.fix([0, -jr, z], [0, -1, 0], 'encosto');
+  const b = E.peca('bronzinas', [0, -.20, 0]), cap = [...arco(jr + .0022, 0, -PI), [-jr - .022, 0], [-jr - .022, -.016], [-jr - .004, -jr - .014], [jr + .004, -jr - .014], [jr + .022, -.016], [jr + .022, 0]];
+  const casq = [...arco(jr + .0021, 0, -PI), ...arco(jr + .0003, -PI, 0)];
+  jz.forEach((z, i) => { b.add(m.ferro, ext(cap, .021, .001), [0, 0, z]); b.add(m.cobre, ext(casq, .023), [0, 0, z]); for (const e of [-1, 1]) b.paraf([e * (jr + .014), -.0175, z], [0, -1, 0], { r: .0072, lista: i % 2 == 0 }); });
+  const o = E.peca('bomba_oleo', [xb, -.26, 0]), zo = (jz[1] + jz[2]) / 2; o.add(m.aluEsc, rbox(.05, .044, .05, .008), [xb, -.081, zo]); o.add(m.ferro, cyl(.024, .024, .01, 24), [xb, -.106, zo]); o.add(m.aco, tubo([[xb, -.104, zo], [xb * .7, -.104, zo + (pk[1] - zo) * .5], [xb * .3, pk[0] + .012, pk[1]]], .0062, 22, 10)); o.add(m.acoEsc, lathe([[0, 0], [.027, 0], [.022, .012], [0, .014]], 24), [xb * .3, pk[0], pk[1]]); for (const e of [-1, 1]) o.paraf([xb + e * .018, -.103, zo + .02], [0, -1, 0], { r: .0065 });
+  embVol(E, m, { zv, R: Rv, zp, rp, nb: 6 });
+}
+
 /* ================= BOXER VW ================= */
 function boxer() {
   const E = new Motor3D('boxer'), m = E.m, B = E.base;
   const ZC = { 1: -.047, 2: .066, 3: -.067, 4: .046 };
   // carcaça de magnésio em duas metades
   const sec = polyR([[-.10, -.05], [-.075, -.115], [-.06, -.15], [.06, -.15], [.075, -.115], [.10, -.05], [.10, .055], [.07, .10], [-.07, .10], [-.10, .055]], .018);
-  B.add(m.mag, ext(sec, .34, .008), [0, 0, -.02]);
-  B.add(m.mag, ext(polyR([[-.006, -.155], [.006, -.155], [.006, .108], [-.006, .108]], .003), .352, .002), [0, 0, -.02]); // emenda
-  for (let i = 0; i < 7; i++) B.add(m.mag, box(.128, .012, .005), [0, -.153, -.15 + i * .042]); // aletas do cárter
-  for (const x of [-1, 1]) for (let i = 0; i < 4; i++) { B.add(m.mag, box(.012, .13, .006), [x * .097, -.03, -.14 + i * .08], [0, 0, x * -.12]); }
-  for (let i = 0; i < 5; i++) for (const y of [.1, -.146]) { B.add(m.mag, cyl(.011, .011, .022, 12), [.0, y * .97, -.16 + i * .068], XD); E.paraf(B, [.012, y * .97, -.16 + i * .068], [1, 0, 0], { r: .007 }); }
+  const K = E.peca('carcaca', [.34, .03, 0]), H = { 1: K, [-1]: B };
+  for (const x of [1, -1]) { const T = H[x], f = (a) => { const b = a.map(([p, q, r]) => r ? [p * x, q, r] : [p * x, q]); return x < 0 ? b.reverse() : b; };
+    T.add(m.mag, ext(f([[.0012, .10], [.07, .10], [.10, .055], [.10, -.05], [.075, -.115], [.06, -.15], [.0012, -.15], [.0012, -.134], [.05, -.134], [.063, -.108], [.086, -.045], [.086, .049], [.063, .086], [.0012, .086]]), .334, .002), [0, 0, -.02]);
+    for (const z of [-.183, .143]) T.add(m.mag, ext(f([[.0012, .10], [.07, .10], [.10, .055], [.10, -.05], [.075, -.115], [.06, -.15], [.0012, -.15], [.0012, -.031], ...arco(.031, -PI / 2, PI / 2, 10), [.0012, .031]]), .014, .002), [0, 0, z]);
+    for (const z of [-.105, .0, .10]) T.add(m.mag, ext(f([[.0012, .09], [.066, .09], [.09, .052], [.09, -.05], [.0012, -.075], [.0012, -.0275], ...arco(.0275, -PI / 2, PI / 2, 10), [.0012, .0275]]), .018, .001), [0, 0, z]);
+    T.add(m.mag, ext(polyR(f([[.0008, -.155], [.007, -.155], [.007, .108], [.0008, .108]]), .001), .352, .001), [0, 0, -.02]); // emenda
+    for (let i = 0; i < 7; i++) T.add(m.mag, box(.063, .012, .005), [x * .0325, -.153, -.15 + i * .042]); // aletas do cárter
+    for (let i = 0; i < 4; i++) T.add(m.mag, box(.012, .13, .006), [x * .097, -.03, -.14 + i * .08], [0, 0, x * -.12]);
+    for (const n of x > 0 ? [1, 2] : [3, 4]) T.add(m.escuro, cyl(.0445, .0445, .002, 28), [x * .1012, 0, ZC[n]], XD);
+  }
+  for (let i = 0; i < 5; i++) for (const y of [.1, -.146]) { K.add(m.mag, cyl(.011, .011, .011, 12), [.006, y * .97, -.16 + i * .068], XD); K.paraf([.012, y * .97, -.16 + i * .068], [1, 0, 0], { r: .007 }); }
   B.add(m.aluEsc, cyl(.052, .052, .006, 28), [0, -.16, .0]); for (let i = 0; i < 6; i++) E.paraf(B, [Math.cos(i * TAU / 6) * .043, -.163, Math.sin(i * TAU / 6) * .043], [0, -1, 0], { r: .006 });
   E.paraf(B, [0, -.163, 0], [0, -1, 0], { r: .012 });
   // flange da caixa e volante
-  B.add(m.mag, ext(polyR([[-.15, -.1], [-.09, -.16], [.09, -.16], [.15, -.1], [.165, .05], [.1, .15], [-.1, .15], [-.165, .05]], .05), .016, .003), [0, 0, -.192]);
-  B.add(m.ferro, cyl(.135, .135, .02, 48), [0, 0, -.212], ZD); B.add(m.acoEsc, cyl(.139, .139, .009, 60), [0, 0, -.21], ZD);
-  B.add(m.acoEsc, lathe([[0, 0], [.03, 0], [.05, .012], [.085, .022], [.1, .008], [.112, .004], [.112, 0]], 36), [0, 0, -.222], { d: [0, 0, -1] });
-  for (let i = 0; i < 6; i++) E.paraf(B, [Math.cos(i * TAU / 6 + .3) * .104, Math.sin(i * TAU / 6 + .3) * .104, -.228], [0, 0, -1], { r: .006 });
+  for (const x of [1, -1]) { const w = [[.001, -.16, .001], [.09, -.16], [.15, -.1], [.165, .05], [.1, .15], [.001, .15, .001]].map(([a, b, c]) => c ? [a * x, b, c] : [a * x, b]); H[x].add(m.mag, ext(polyR(x < 0 ? w.reverse() : w, .05), .016, .003), [0, 0, -.192]); }
+  embVol(E, m, { zv: -.212, R: .135, zp: -.2225, rp: .104, nb: 6, porca: 1 });
   // bomba de óleo + tampa
-  B.add(m.aluEsc, rbox(.085, .075, .018, .008), [0, -.062, .157]); for (const [x, y] of [[-.032, -.034], [.032, -.034], [-.032, -.09], [.032, -.09]]) E.paraf(B, [x, y, .166], [0, 0, 1], { r: .007 });
+  const OB = E.peca('bomba_oleo', [0, -.05, .22]); OB.add(m.aluEsc, rbox(.085, .075, .018, .008), [0, -.062, .159]); OB.add(m.aluEsc, cyl(.03, .03, .04, 26), [0, -.062, .135], ZD); OB.add(m.aco, cyl(.006, .006, .06, 12), [0, -.05, .11], ZD); for (const [x, y] of [[-.032, -.034], [.032, -.034], [-.032, -.09], [.032, -.09]]) OB.paraf([x, y, .168], [0, 0, 1], { r: .007 });
   // cilindros, pistões e prisioneiros
   const aletas = []; aletas.push([.0445, 0], [.049, 0]); for (let i = 0; i < 10; i++) { const y = .008 + i * .0108; aletas.push([.049, y], [.0555, y + .0008], [.0555, y + .0024], [.049, y + .0036]); } aletas.push([.049, .118], [.0475, .118], [.0475, .125], [.0428, .125], [.0428, .06]);
   const gC = lathe(aletas, 26);
   for (const n of [1, 2, 3, 4]) {
-    const sx = n < 3 ? 1 : -1, z = ZC[n]; B.add(m.ferro, gC, [sx * .1, 0, z], { d: [sx, 0, 0] });
-    B.add(m.alu, cyl(.0422, .0422, .03, 32), [sx * (n % 3 ? .195 : .204), 0, z], { d: [sx, 0, 0] });
-    for (const a of [1, -1]) for (const b of [1, -1]) B.add(m.aco, cyl(.004, .004, .2, 8), [sx * .2, a * .04, z + b * .04], { d: [sx, 0, 0] });
+    const sx = n < 3 ? 1 : -1, z = ZC[n], P = E.peca('pistao' + n, [sx * .30, 0, 0]); P.add(m.ferro, gC, [sx * .1, 0, z], { d: [sx, 0, 0] });
+    pistao3d(P, m, .0422, 0, sx * (n % 3 ? .21 : .219), z, [sx, 0, 0]); P.fix([sx * .1, .045, z], [sx, 0, 0], 'encaixe'); P.fix([sx * .1, -.045, z], [sx, 0, 0], 'encaixe');
+    for (const a of [1, -1]) for (const b of [1, -1]) H[sx].add(m.aco, cyl(.004, .004, .2, 8), [sx * .2, a * .052, z + b * .052], { d: [sx, 0, 0] });
   }
+  { const v = E.peca('virabrequim', [.24, .06, 0]), rc = .0345, px = n => (n % 3 ? -1 : 1) * rc * (n < 3 ? 1 : -1) , zs = [1, 2, 3, 4].map(n => ZC[n]);
+    for (const z of [-.183, -.105, 0, .10, .143]) v.add(m.usin, cyl(.0265, .0265, .026, 30), [0, 0, z], ZD); v.add(m.usin, cyl(.016, .016, .05, 22), [0, 0, .175], ZD); v.add(m.usin, cyl(.036, .036, .012, 30), [0, 0, -.197], ZD); v.add(m.acoEsc, cyl(.034, .034, .012, 28), [0, 0, .124], ZD);
+    [1, 2, 3, 4].forEach((n, i) => { const x = px(n); v.add(m.usin, cyl(.0215, .0215, .02, 26), [x, 0, zs[i]], ZD); for (const e of [-1, 1]) v.add(m.ferro, ext(ret(.094, .05, .02), .007, .001), [x * .45, 0, zs[i] + e * .0135]); const sx = n < 3 ? 1 : -1, A = [sx * .172, 0]; biela({ add: (...a) => v.add(...a), paraf: (a, b) => E.paraf(v, a, b, { r: .005, lista: false }) }, m, A, [x, 0], zs[i], .0215); });
+    v.fix([0, .027, .1], [1, 0, 0], 'encosto'); v.fix([0, .027, -.105], [1, 0, 0], 'encosto');
+    const b = E.peca('bronzinas', [.2, -.02, 0]); for (const z of [-.183, -.105, 0, .10, .143]) b.add(m.cobre, ext([...arco(.0286, PI / 2, PI * 1.5), ...arco(.0268, PI * 1.5, PI / 2)], .017), [0, 0, z]); b.fix([-.02, 0, 0], [1, 0, 0], 'encaixe'); }
   // radiador de óleo em pé (sob a capela, à frente do cilindro 3)
   for (let i = 0; i < 17; i++) B.add(m.aco, box(.105, .002, .04), [-.165, .105 + i * .0095, -.115]);
   for (const x of [-.045, 0, .045]) B.add(m.acoEsc, box(.012, .17, .036), [-.165 + x, .182, -.115]); B.add(m.acoEsc, rbox(.112, .014, .046, .004), [-.165, .268, -.115]); B.add(m.acoEsc, rbox(.112, .012, .046, .004), [-.165, .1, -.115]);
   B.add(m.mag, rbox(.09, .03, .045, .008), [-.13, .088, -.115]);
   // suporte do dínamo com bocal de óleo
   const DX = .022, DY = .262;
-  B.add(m.aluEsc, ext(polyR([[-.03, .095], [.095, .095], [.085, .125], [.07, .175], [.078, .235], [.06, .222], [.03, .206], [-.002, .21], [-.03, .235], [-.036, .228], [-.018, .175]], .008), .075, .004), [0, 0, .035]);
-  B.add(m.aluEsc, tubo([[.075, .12, .07], [.1, .15, .11], [.112, .19, .125], [.114, .212, .127]], .017, 12, 14)); B.add(m.preto, lathe([[0, .016], [.017, .015], [.022, .01], [.022, -.004], [.018, -.006]], 24), [.115, .222, .128]);
-  for (const x of [-.022, .088]) for (const z of [.01, .06]) E.paraf(B, [x * .98, .104, z], [0, 1, 0], { r: .0075 });
+  K.add(m.aluEsc, ext(polyR([[-.03, .095], [.095, .095], [.085, .125], [.07, .175], [.078, .235], [.06, .222], [.03, .206], [-.002, .21], [-.03, .235], [-.036, .228], [-.018, .175]], .008), .075, .004), [0, 0, .035]);
+  K.add(m.aluEsc, tubo([[.075, .12, .07], [.1, .15, .11], [.112, .19, .125], [.114, .212, .127]], .017, 12, 14)); K.add(m.preto, lathe([[0, .016], [.017, .015], [.022, .01], [.022, -.004], [.018, -.006]], 24), [.115, .222, .128]);
+  for (const x of [-.022, .088]) for (const z of [.01, .06]) E.paraf(K, [x * .98, .104, z], [0, 1, 0], { r: .0075, lista: false });
   // marca fixa: emenda da carcaça; ressalto pintado
   const fixa = B.sub([0, .099, .1625]); fixa.add(m.branco, box(.003, .016, .003), [0, 0, 0]);
 
@@ -586,25 +635,22 @@ function seisLinha(inj) {
   const E = new Motor3D(inj ? 'injet' : 'seis'), m = E.m, B = E.base, Z = i => .2795 - i * .1118; // i 0..5; cil. 1 na frente
   const YD = .235, L = .73;
   // bloco (lado +X = coletores; -X = velas, distribuidor, bomba)
-  B.add(m.pint, ext(polyR([[-.118, -.07], [.118, -.07], [.118, -.02], [.092, .03], [.086, .18], [-.086, .18], [-.092, .03], [-.118, -.02]], .012), L, .004), [0, 0, 0]);
-  const deck = ret(.172, L, .012); for (let i = 0; i < 6; i++) furo(deck, 0, -Z(i), .0492); B.add(m.pint, ext(deck, .058), [0, YD - .029, 0], RX, null);
-  for (let i = 0; i < 6; i++) { // camisas e pistões
-    B.add(m.usin, new THREE.CylinderGeometry(.0484, .0484, .0575, 28, 1, true).scale(-1, 1, 1), [0, YD - .029, Z(i)]); const h = [.004, .034, .03][[0, 1, 2, 2, 1, 0][i]];
-    B.add(m.aluEsc, cyl(.0477, .0477, .02, 32), [0, YD - .01 - h, Z(i)]); B.add(m.escuro, cyl(.034, .034, .001, 24), [0, YD + .0003 - h, Z(i)]);
-  }
+  for (const e of [-1, 1]) { const w = [[.118, -.07], [.118, -.02], [.092, .03], [.086, .0605], [.072, .0605], [.076, .026], [.102, -.024], [.102, -.07]].map(([x, y]) => [x * e, y]); B.add(m.pint, ext(e < 0 ? w.reverse() : w, L, .002), [0, 0, 0]); }
+  const deck = ret(.172, L, .012); for (let i = 0; i < 6; i++) furo(deck, 0, -Z(i), .0492); B.add(m.pint, ext(deck, .175), [0, YD - .0875, 0], RX, null);
+  for (let i = 0; i < 6; i++) B.add(m.usin, new THREE.CylinderGeometry(.0484, .0484, .1745, 28, 1, true).scale(-1, 1, 1), [0, YD - .0875, Z(i)]); // camisas
+  for (let i = 0; i < 7; i++) B.add(m.pint, ext([[.098, .004], [.076, .034], [.072, .062], [-.072, .062], [-.076, .034], [-.098, .004], ...arco(.034, PI, 0)], .018, .001), [0, 0, Z(0) + .0559 - i * .1118]); // mancais do bloco
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) B.add(m.usin, cyl(.006, .006, .001, 10), [s * .071, YD + .0005, .335 - i * .1117]);
   for (let i = 0; i < 6; i++) { B.add(m.pint, rbox(.012, .19, .03, .005), [.09, .1, Z(i) + .056], [0, 0, .03]); } // nervuras do bloco
   for (const i of [0, 2, 3, 5]) { B.add(m.pint, cyl(.027, .027, .008, 26), [.092, .09, Z(i)], XD); B.add(m.zinco, lathe([[.021, .004], [.02, 0], [0, 0]], 22), [.0968, .09, Z(i)], XD); } // selos d'água
   // tampas laterais dos tuchos
   for (const [z, w] of [[.2, .25], [-.2, .25]]) { B.add(m.pint, ext(ret(w, .088, .014), .008, .003), [-.09, .138, z], RY); B.add(m.pint, ext(ret(w - .05, .045, .012), .008, .003), [-.0945, .138, z], RY); for (const e of [-1, 1]) E.paraf(B, [-.094, .138, z + e * (w / 2 - .012)], [-1, 0, 0], { r: .007 }); }
-  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) E.paraf(B, [s * .121, -.064, -.3 + i * .15], [0, -1, 0], { r: .006 });
   // cárter
-  B.add(m.chapa, ext(ret(.262, L + .004, .02), .006, .002), [0, -.073, 0], RX);
-  B.add(m.chapa, ext(polyR([[-.36, -.075, .003], [-.36, -.175], [-.33, -.205], [-.12, -.205], [-.07, -.135], [.33, -.125], [.36, -.105], [.36, -.075, .003]], .025), .21, .018, 6, 3), [0, 0, 0], [0, -PI / 2, 0]); E.paraf(B, [0, -.19, -.362], [0, 0, -1], { r: .011 });
+  const ct0 = E.peca('carter', [0, -.36, 0]); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) ct0.paraf([s * .121, -.077, -.3 + i * .15], [0, -1, 0], { r: .006 });
+  { const f = ret(.262, L + .004, .02); f.holes ||= []; f.holes.push(new THREE.Path([[-.098, -.34], [-.098, .34], [.098, .34], [.098, -.34]].map(p => new THREE.Vector2(...p)))); ct0.add(m.chapa, ext(f, .006, .002), [0, -.073, 0], RX); }
+  ct0.add(m.chapa, ext(polyR([[-.36, -.075, .003], [-.36, -.175], [-.33, -.205], [-.12, -.205], [-.07, -.135], [.33, -.125], [.36, -.105], [.36, -.075, .003]], .025), .21, .018, 6, 3), [0, 0, 0], [0, -PI / 2, 0]); E.paraf(ct0, [0, -.19, -.362], [0, 0, -1], { r: .011, lista: false });
   // volante e flange
   B.add(m.pint, ext(polyR([[-.17, -.07], [.17, -.07], [.17, .1], [.09, .19], [-.09, .19], [-.17, .1]], .04), .014, .003), [0, 0, -.37]);
-  B.add(m.ferro, cyl(.158, .158, .022, 52), [0, 0, -.392], ZD); B.add(m.acoEsc, cyl(.163, .163, .01, 60), [0, 0, -.39], ZD); B.add(m.acoEsc, lathe([[0, 0], [.035, 0], [.06, .018], [.1, .026], [.12, .006], [.135, .004], [.135, 0]], 36), [0, 0, -.403], { d: [0, 0, -1] });
-  for (let i = 0; i < 6; i++) E.paraf(B, [Math.cos(i * TAU / 6) * .126, Math.sin(i * TAU / 6) * .126, -.409], [0, 0, -1], { r: .007 });
+  internosLinha(E, { n: 6, Z, YD, R: .0477, RC: .0448, LB: .145, HC: .041, fase: [0, 240, 120, 120, 240, 0].map(a => a * PI / 180), esp: .1118, zv: -.392, Rv: .158, zp: -.403, rp: .126, jr: .0318, ry: .0265, frente: .372, tras: -.372, xb: .03, pk: [-.185, -.2] });
   // motor de partida (lado do distribuidor)
   B.add(m.chapa, lathe([[0, -.1], [.03, -.1], [.036, -.095], [.037, .05], [.03, .06], [0, .06]], 26), [-.15, -.02, -.27], ZD); B.add(m.chapa, cyl(.022, .022, .075, 20), [-.158, .036, -.29], ZD); B.add(m.ferro, rbox(.075, .1, .03, .012), [-.146, 0, -.35]); B.add(m.cobre, cyl(.004, .004, .014, 8), [-.164, .042, -.25], ZD);
   // coxins
@@ -849,24 +895,20 @@ function injecao(E, { YD, YP, Z, plug, XE, YE, PZ, RP, ma }) {
 function quatroLinha() {
   const E = new Motor3D('quatro'), m = E.m, B = E.base, Z = i => .1395 - i * .093, YD = .215, L = .43, CY = YD + .118; // CY: centro do comando
   // bloco de ferro
-  B.add(m.pint, ext(polyR([[-.105, -.06], [.105, -.06], [.105, -.015], [.084, .03], [.08, .165], [-.08, .165], [-.084, .03], [-.105, -.015]], .012), L, .004), [0, 0, 0]);
-  const deck = ret(.162, L, .012); for (let i = 0; i < 4; i++) furo(deck, 0, -Z(i), .0432); B.add(m.pint, ext(deck, .055), [0, YD - .0275, 0], RX);
-  for (let i = 0; i < 4; i++) {
-    const h = [.004, .036, .036, .004][i]; B.add(m.usin, new THREE.CylinderGeometry(.0428, .0428, .0545, 28, 1, true).scale(-1, 1, 1), [0, YD - .0275, Z(i)]);
-    B.add(m.aluEsc, cyl(.042, .042, .02, 32), [0, YD - .01 - h, Z(i)]); B.add(m.escuro, cyl(.028, .028, .001, 24), [0, YD + .0003 - h, Z(i)]);
-    for (const s of [-1, 1]) B.add(m.pint, cyl(.043, .043, .085, 30), [s * .040, .105, Z(i)], null, [.98, 1, 1]); // barrigas dos cilindros
-  }
+  for (const e of [-1, 1]) { const w = [[.105, -.06], [.105, -.015], [.084, .03], [.081, .0555], [.068, .0555], [.070, .026], [.091, -.019], [.091, -.06]].map(([x, y]) => [x * e, y]); B.add(m.pint, ext(e < 0 ? w.reverse() : w, L, .002), [0, 0, 0]); }
+  const deck = ret(.162, L, .012); for (let i = 0; i < 4; i++) furo(deck, 0, -Z(i), .0432); B.add(m.pint, ext(deck, .16), [0, YD - .08, 0], RX);
+  for (let i = 0; i < 4; i++) { B.add(m.usin, new THREE.CylinderGeometry(.0428, .0428, .1595, 28, 1, true).scale(-1, 1, 1), [0, YD - .08, Z(i)]); for (const s of [-1, 1]) B.add(m.pint, ext(arco(.043, -PI / 2 + .3, PI / 2 - .3, 12), .085), [s * .044, .105, Z(i)], [-PI / 2, 0, s < 0 ? PI : 0]); }
+  for (let i = 0; i < 5; i++) B.add(m.pint, ext([[.088, .004], [.070, .030], [.066, .057], [-.066, .057], [-.070, .030], [-.088, .004], ...arco(.0312, PI, 0)], .018, .001), [0, 0, .186 - i * .093]);
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { B.add(m.usin, cyl(.006, .006, .001, 10), [s * .066, YD + .0005, .186 - i * .093]); B.add(m.pint, rbox(.010, .10, .012, .003), [s * .083, .115, .186 - i * .093]); }
   for (const s of [-1, 1]) for (const i of [1, 2]) B.add(m.zinco, lathe([[.0185, .004], [.0175, 0], [0, 0]], 22), [s * .0815, .10, Z(i)], { d: [s, 0, 0] });
   B.add(m.pint, rbox(.03, .05, .12, .008), [.092, .02, -.10]); for (const z of [-.145, -.055]) E.paraf(B, [.107, .025, z], [1, 0, 0], { r: .007 });
-  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) E.paraf(B, [s * .1085, -.055, -.165 + i * .11], [0, -1, 0], { r: .0055 });
   // cárter de chapa, mais fundo do lado do volante
-  B.add(m.chapa, ext(ret(.232, L + .002, .018), .005, .0018), [0, -.0625, 0], RX);
-  B.add(m.chapa, ext(polyR([[-.212, -.064, .003], [-.212, -.15], [-.19, -.172], [-.02, -.172], [.03, -.12], [.19, -.112], [.212, -.095], [.212, -.064, .003]], .022), .19, .016, 6, 3), [0, 0, 0], [0, -PI / 2, 0]); E.paraf(B, [.04, -.150, -.214], [0, 0, -1], { r: .010 });
+  const ct0 = E.peca('carter', [0, -.34, 0]); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) ct0.paraf([s * .1085, -.066, -.165 + i * .11], [0, -1, 0], { r: .0055 });
+  { const f = ret(.232, L + .002, .018); f.holes ||= []; f.holes.push(new THREE.Path([[-.087, -.195], [-.087, .195], [.087, .195], [.087, -.195]].map(p => new THREE.Vector2(...p)))); ct0.add(m.chapa, ext(f, .005, .0018), [0, -.0625, 0], RX); }
+  ct0.add(m.chapa, ext(polyR([[-.212, -.064, .003], [-.212, -.15], [-.19, -.172], [-.02, -.172], [.03, -.12], [.19, -.112], [.212, -.095], [.212, -.064, .003]], .022), .19, .016, 6, 3), [0, 0, 0], [0, -PI / 2, 0]); E.paraf(ct0, [.04, -.150, -.214], [0, 0, -1], { r: .010, lista: false });
   // volante, anel de partida e platô
   B.add(m.pint, ext(polyR([[-.14, -.075], [.14, -.075], [.145, .05], [.09, .165], [-.09, .165], [-.145, .05]], .035), .012, .003), [0, 0, -.220]);
-  B.add(m.ferro, cyl(.128, .128, .02, 48), [0, 0, -.240], ZD); B.add(m.acoEsc, cyl(.134, .134, .009, 56), [0, 0, -.238], ZD); B.add(m.acoEsc, lathe([[0, 0], [.03, 0], [.05, .016], [.085, .023], [.102, .005], [.115, .004], [.115, 0]], 34), [0, 0, -.250], { d: [0, 0, -1] });
-  for (let i = 0; i < 6; i++) E.paraf(B, [Math.cos(i * TAU / 6) * .107, Math.sin(i * TAU / 6) * .107, -.255], [0, 0, -1], { r: .0062 });
+  internosLinha(E, { n: 4, Z, YD, R: .042, RC: .043, LB: .134, HC: .036, fase: [0, PI, PI, 0], esp: .093, zv: -.240, Rv: .128, zp: -.250, rp: .107, jr: .029, ry: .0245, frente: .225, tras: -.222, xb: .03, pk: [-.152, -.1] });
   // motor de partida, embaixo da admissão
   B.add(m.chapa, lathe([[0, -.08], [.026, -.08], [.031, -.075], [.032, .045], [.026, .055], [0, .055]], 24), [-.142, .0, -.128], ZD); B.add(m.chapa, cyl(.019, .019, .065, 18), [-.150, .048, -.15], ZD); B.add(m.ferro, rbox(.062, .09, .026, .01), [-.136, .014, -.198]); B.add(m.cobre, cyl(.0038, .0038, .012, 8), [-.154, .052, -.112], ZD);
   // coxim do lado da correia
@@ -1039,8 +1081,8 @@ export function buildEngine(tipo) { return tipo === 'boxer' ? boxer() : tipo ===
 
 /* ================= INFORMAÇÕES ================= */
 const LISTA = {
-  boxer: 'filtro carburador coletor distribuidor tampa_dist rotor bobina vela1 vela2 vela3 vela4 cabo1 cabo2 cabo3 cabo4 correia dinamo polia capela bomba_comb tampa_valv_d tampa_valv_e balancim_d balancim_e cabecote_d cabecote_e escapamento platinado condensador'.split(' '),
-  seis: 'filtro carburador coletor distribuidor tampa_dist rotor bobina vela1 vela2 vela3 vela4 vela5 vela6 cabo1 cabo2 cabo3 cabo4 cabo5 cabo6 correia alternador ventoinha polia bomba_comb bomba_agua tampa_valv balancins cabecote escapamento platinado condensador radiador filtro_oleo'.split(' '),
+  boxer: 'filtro carburador coletor distribuidor tampa_dist rotor bobina vela1 vela2 vela3 vela4 cabo1 cabo2 cabo3 cabo4 correia dinamo polia capela bomba_comb tampa_valv_d tampa_valv_e balancim_d balancim_e cabecote_d cabecote_e escapamento platinado condensador embreagem volante bomba_oleo pistao1 pistao2 pistao3 pistao4 carcaca virabrequim bronzinas'.split(' '),
+  seis: 'filtro carburador coletor distribuidor tampa_dist rotor bobina vela1 vela2 vela3 vela4 vela5 vela6 cabo1 cabo2 cabo3 cabo4 cabo5 cabo6 correia alternador ventoinha polia bomba_comb bomba_agua tampa_valv balancins cabecote escapamento platinado condensador radiador filtro_oleo embreagem volante carter bomba_oleo pistao1 pistao2 pistao3 pistao4 pistao5 pistao6 bronzinas virabrequim'.split(' '),
   injet: 'tubo_ar filtro corpo_borb tps atuador_ml coletor flauta bico1 bico2 bico3 bico4 bico5 bico6 bobina vela1 vela2 vela3 vela4 vela5 vela6 cabo1 cabo2 cabo3 cabo4 cabo5 cabo6 correia alternador ventoinha polia sensor_temp sensor_rot sonda bomba_agua tampa_valv balancins cabecote escapamento radiador filtro_oleo medidor_ar'.split(' '),
   quatro: 'tubo_ar filtro corpo_borb tps atuador_ml coletor flauta bico1 bico2 bico3 bico4 bobina vela1 vela2 vela3 vela4 cabo1 cabo2 cabo3 cabo4 correia alternador ventoinha polia sensor_temp sensor_rot sonda bomba_agua tampa_valv balancins cabecote escapamento radiador filtro_oleo medidor_ar'.split(' '),
 };
@@ -1079,6 +1121,14 @@ const D = {
   cabecote_e: ['Cabeçote esquerdo', 'Fecha os cilindros 3 e 4; alumínio aletado para refrigerar.', { boxer: ['balancim_e', 'coletor', 'escapamento', 'capela', 'vela3', 'vela4'] }],
   escapamento: ['Escapamento', 'Recolhe os gases queimados e abafa o ronco.', { boxer: [], seis: ['coletor'], injet: ['coletor', 'sonda'], quatro: ['sonda'] }],
   radiador: ['Radiador e mangueiras', 'Esfria a água que passa pelo bloco.', { seis: [], injet: ['tubo_ar'], quatro: ['ventoinha'] }],
+  embreagem: ['Embreagem', 'Disco e platô: ligam o motor ao câmbio. Gasta, o giro sobe e o carro não anda.', { boxer: [], seis: [], injet: [], quatro: [] }],
+  volante: ['Volante do motor', 'Peso que alisa as pulsações e serve de apoio para a embreagem.', { boxer: ['embreagem'], seis: ['embreagem'], injet: ['embreagem'], quatro: ['embreagem'] }],
+  carter: ['Cárter', 'Bandeja que guarda o óleo do motor.', { seis: [], injet: [], quatro: [] }],
+  bomba_oleo: ['Bomba de óleo', 'Manda óleo com pressão para as bronzinas e o comando.', { boxer: ['polia'], seis: ['carter'], injet: ['carter'], quatro: ['carter'] }],
+  pistao: ['Pistão, anéis e biela', 'Recebe a explosão. Os anéis seguram a compressão e raspam o óleo.', { boxer: ['cabecote_@'], seis: ['cabecote', 'carter', 'bomba_oleo'], injet: ['cabecote', 'carter', 'bomba_oleo'], quatro: ['cabecote', 'carter', 'bomba_oleo'] }],
+  bronzinas: ['Bronzinas e mancais', 'Casquilhos onde o virabrequim gira sobre um filme de óleo.', { boxer: ['virabrequim'], seis: ['carter', 'bomba_oleo'], injet: ['carter', 'bomba_oleo'], quatro: ['carter', 'bomba_oleo'] }],
+  virabrequim: ['Virabrequim', 'Transforma o sobe e desce dos pistões em giro.', { boxer: ['carcaca'], seis: ['bronzinas', 'volante', 'polia', ...vs('pistao', 6)], injet: ['bronzinas', 'volante', 'polia', 'sensor_rot', ...vs('pistao', 6)], quatro: ['bronzinas', 'volante', 'polia', 'sensor_rot', ...vs('pistao', 4)] }],
+  carcaca: ['Metade direita da carcaça', 'O bloco do boxer abre ao meio. Dentro ficam o virabrequim e as bronzinas.', { boxer: ['distribuidor', 'bomba_comb', 'dinamo', 'volante', 'bomba_oleo', ...vs('pistao', 4)] }],
   filtro_oleo: ['Filtro de óleo', 'Retém as impurezas do óleo.', { seis: [], injet: [], quatro: [] }],
   tubo_ar: ['Tubo de ar', 'Mangueira sanfonada que liga o medidor à borboleta.', { injet: [], quatro: [] }],
   medidor_ar: ['Medidor de massa de ar', 'Informa à central quanto ar está entrando.', { injet: ['tubo_ar'], quatro: ['tubo_ar'] }],
@@ -1094,9 +1144,9 @@ const D = {
 // traz tanto o id base ('vela') quanto os ids numerados ('vela1'), estes já com 'antes' resolvido
 export const PECA_INFO = {};
 for (const [id, [n, d, antes]] of Object.entries(D)) {
-  const lim = o => Object.fromEntries(Object.entries(antes).map(([t, a]) => [t, a.map(k => k.replace('#', o))]));
+  const lim = o => Object.fromEntries(Object.entries(antes).map(([t, a]) => [t, a.map(k => k.replace('#', o).replace('@', o < 3 ? 'd' : 'e'))]));
   PECA_INFO[id] = { n, d, antes: lim('') };
-  if (/^(vela|cabo|bico)$/.test(id)) for (let i = 1; i <= 6; i++) { const a = lim(i); if (i > 4) { delete a.boxer; delete a.quatro; } PECA_INFO[id + i] = { n, d, antes: a }; }
+  if (/^(vela|cabo|bico|pistao)$/.test(id)) for (let i = 1; i <= 6; i++) { const a = lim(i); if (i > 4) { delete a.boxer; delete a.quatro; } PECA_INFO[id + i] = { n, d, antes: a }; }
 }
 // ids concretos que precisam sair antes de `id` naquele tipo de motor
 export const antesDe = (tipo, id) => (PECA_INFO[id]?.antes[tipo] || []).slice();
