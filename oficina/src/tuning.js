@@ -9,7 +9,7 @@ export const PT={
  escape:{n:'Escape esportivo',d:'Abafador menos restrito. Ronco mais cheio e um pouco de força em alta.',p:700,g:'esc'},
  direto:{n:'Escape direto',d:'Cano reto. Força em alta e barulho de prova.',p:520,g:'esc'},
  comando:{n:'Comando bravo',d:'Mais força em alta, menos em baixa. A lenta fica embaralhada.',p:950},
- admissao:{n:{boxer:'Dupla carburação',seis:'Carburador quadrijet',injet:'Borboleta de maior diâmetro',quatro:'Borboleta de maior diâmetro',cinco:'Borboleta de maior diâmetro',ohc:'Carburador duplo esportivo',ohv:'Carburador duplo esportivo'},d:'Mais ar entrando no motor em média e alta.',p:1500},
+ admissao:{n:{boxer:'Dupla carburação',seis:'Carburador quadrijet',injet:'Borboleta de maior diâmetro',quatro:'Borboleta de maior diâmetro',mpi:'Borboleta de maior diâmetro',cinco:'Borboleta de maior diâmetro',ohc:'Carburador duplo esportivo',ohv:'Carburador duplo esportivo'},d:'Mais ar entrando no motor em média e alta.',p:1500},
  cabecote:{n:'Cabeçote trabalhado',d:'Dutos abertos e polidos. O motor respira melhor em alta.',p:1300},
  turbo1:{n:'Turbo de rua',d:'Enche cedo. Aceita até 0,8 bar.',p:4200,g:'tur',bar:.8},
  turbo2:{n:'Turbo grande',d:'Demora a encher, mas empurra até 1,4 bar.',p:6800,g:'tur',bar:1.4},

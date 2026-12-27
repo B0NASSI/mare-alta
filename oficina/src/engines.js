@@ -50,7 +50,7 @@ float k=mix(mix(.42,mix(.16,.7,al),ay),1.,tb); k=mix(.5,k,ax); diffuseColor.rgb*
 function mats(tipo) {
   const M = (color, metalness, roughness, o = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...o });
   const DS = { side: THREE.DoubleSide };
-  const inj = tipo === 'injet' || tipo === 'quatro' || tipo === 'cinco', bloco = tipo === 'ohv' ? 0x39434a : tipo === 'ohc' ? 0x35393b : inj ? 0x2b2e31 : 0x163c6b;
+  const inj = tipo === 'injet' || tipo === 'quatro' || tipo === 'mpi' || tipo === 'cinco', bloco = tipo === 'ohv' ? 0x39434a : tipo === 'ohc' ? 0x35393b : inj ? 0x2b2e31 : 0x163c6b;
   return {
     core: colmeia(M(inj ? 0xaeb2b4 : 0x6b5638, .75, .45)),
     alu: ruido(M(0x9fa1a0, .72, .5), 520, .0011, .22),
@@ -906,7 +906,7 @@ function injecao(E, { YD, YP, Z, plug, XE, YE, PZ, RP, ma }) {
 // polia em +Z; +X = lado do radiador (escape e velas), -X = lado do painel (admissão e alternador)
 // tipo: 'quatro' (injeção), 'ohc' (carburador e platinado) ou 'cinco' (cinco cilindros, dois comandos)
 function quatroLinha(tipo) {
-  const E = new Motor3D(tipo), m = E.m, B = E.base, cinco = tipo === 'cinco', carb = tipo === 'ohc', n5 = cinco ? 5 : 4, TR = cinco ? -.093 : 0, MZ = TR / 2, CX = cinco ? [-.05, .05] : [0], RBO = carb ? .0385 : .0428, Z = i => .1395 - i * .093, YD = .215, L = .43 - TR, CY = YD + .118; // CY: centro do comando
+  const E = new Motor3D(tipo), m = E.m, B = E.base, cinco = tipo === 'cinco', mpi = tipo === 'mpi', carb = tipo === 'ohc', n5 = cinco ? 5 : 4, TR = cinco ? -.093 : 0, MZ = TR / 2, CX = cinco ? [-.05, .05] : [0], RBO = carb ? .0385 : .0428, Z = i => .1395 - i * .093, YD = .215, L = .43 - TR, CY = YD + .118; // CY: centro do comando
   // bloco de ferro
   for (const e of [-1, 1]) { const w = [[.105, -.06], [.105, -.015], [.084, .03], [.081, .0555], [.068, .0555], [.070, .026], [.091, -.019], [.091, -.06]].map(([x, y]) => [x * e, y]); B.add(m.pint, ext(e < 0 ? w.reverse() : w, L, .002), [0, 0, MZ]); }
   const deck = ret(.162, L, .012); for (let i = 0; i < n5; i++) furo(deck, 0, MZ - Z(i), RBO + .0004); B.add(m.pint, ext(deck, .16), [0, YD - .08, MZ], RX);
@@ -1100,11 +1100,17 @@ function quatroLinha(tipo) {
   const ta = E.peca('tubo_ar', [-.06, .22, .12]), cv = curva([[TX, TY, TZ + .058], [TX, TY + .001, TZ + .085], [TX - .006, TY + .014, TZ + .118], [TX - .030, TY + .026, TZ + .140], [TX - .070, TY + .020, TZ + .128], [TX - .080, TY + .006, TZ + .098]]);
   { const g = new THREE.TubeGeometry(cv, 48, 1, 14, false), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i <= 48; i++) { const r = .035 + (i > 6 && i < 42 && i % 3 < 1 ? .005 : 0), c = cv.getPointAt(i / 48); for (let j = 0; j <= 14; j++) { const k = i * 15 + j; p.setXYZ(k, c.x + n.getX(k) * r, c.y + n.getY(k) * r, c.z + n.getZ(k) * r); } } g.computeVertexNormals(); ta.add(m.borr, g); for (const t of [.03, .97]) { const c = cv.getPointAt(t), d = cv.getTangentAt(t); ta.add(m.aco, cyl(.0365, .0365, .009, 30), c, { d: d.toArray() }); ta.paraf(c.clone().add(V(0, .039, 0)), [0, 1, 0], { r: .006, mat: m.aco }); } }
   const e1 = cv.getPointAt(1), d1 = cv.getTangentAt(1), dm = V(d1.x, d1.y * .6, d1.z).normalize(), qm = quatDir(dm), am = k => e1.clone().addScaledVector(dm, k), sx = p => V(...p).applyQuaternion(qm);
-  const md = E.peca('medidor_ar', [-.16, .16, 0]); md.add(m.aluEsc, lathe([[.032, -.016], [.0352, -.016], [.0352, .008], [.039, .01], [.039, .062], [.034, .064], [.034, .078], [.031, .078]], 32), am(0), qm); md.add(m.plast, rbox(.03, .05, .038, .005), am(.036).add(V(0, .047, 0)), qm); md.add(m.plast, rbox(.02, .022, .022, .004), am(.036).add(V(-.022, .052, 0)), qm); md.add(m.plast, tubo([am(.036).add(V(-.032, .052, 0)), am(.036).add(V(-.05, .05, 0)), am(.05).add(V(-.05, .03, -.03))], .0045, 10, 7));
-  const e2 = am(.078); md.add(m.aluEsc, ext(furo(ret(.09, .09, .012), 0, 0, .031), .006), e2, qm.clone().multiply(quatDir([0, 0, 1]))); for (const a of [-1, 1]) for (const c of [-1, 1]) md.paraf(sx([a * .036, -.0035, c * .036]).add(e2), dm.clone().negate(), { r: .0058, mat: m.aco });
+  if (!mpi) { const md = E.peca('medidor_ar', [-.16, .16, 0]); md.add(m.aluEsc, lathe([[.032, -.016], [.0352, -.016], [.0352, .008], [.039, .01], [.039, .062], [.034, .064], [.034, .078], [.031, .078]], 32), am(0), qm); md.add(m.plast, rbox(.03, .05, .038, .005), am(.036).add(V(0, .047, 0)), qm); md.add(m.plast, rbox(.02, .022, .022, .004), am(.036).add(V(-.022, .052, 0)), qm); md.add(m.plast, tubo([am(.036).add(V(-.032, .052, 0)), am(.036).add(V(-.05, .05, 0)), am(.05).add(V(-.05, .03, -.03))], .0045, 10, 7));
+  const e2 = am(.078); md.add(m.aluEsc, ext(furo(ret(.09, .09, .012), 0, 0, .031), .006), e2, qm.clone().multiply(quatDir([0, 0, 1]))); for (const a of [-1, 1]) for (const c of [-1, 1]) md.paraf(sx([a * .036, -.0035, c * .036]).add(e2), dm.clone().negate(), { r: .0058, mat: m.aco }); }
   const f = E.peca('filtro', [-.3, .06, 0]), cf = am(.081 + .065), fb = (mt, x, y, z, a, b2, c, r) => f.add(mt, rbox(a, b2, c, r), sx([x, y, z]).add(cf), qm);
   fb(m.plast, 0, -.036, 0, .15, .056, .19, .016); fb(m.plast, 0, .03, 0, .154, .06, .194, .016); fb(m.papel, 0, -.004, 0, .15, .01, .19, .003); fb(m.plast, 0, .004, 0, .166, .006, .206, .003); fb(m.plast, 0, -.01, 0, .166, .005, .206, .002); for (let i = -2; i <= 2; i++) fb(m.plast, 0, .036, i * .034, .158, .05, .006, .002);
   for (const a of [-1, 1]) for (const c of [-1, 1]) { const o = sx([a * .083, -.003, c * .055]).add(cf); f.add(m.aco, rbox(.004, .034, .018, .001), o, qm); f.fix(o, sx([a, 0, 0]), 'grampo'); }
+  if (mpi) { // sem medidor de massa: sensor de pressão no coletor e de temperatura do ar no bocal do filtro
+    f.add(m.plast, lathe([[.031, -.016], [.0345, -.016], [.0345, .058], [.040, .066], [.040, .080], [.031, .080]], 30), am(0), qm);
+    const ar = E.peca('sensor_ar', [-.06, .16, 0]), ao = am(.036), up = k => ao.clone().add(V(0, k, 0)); f.add(m.plast, cyl(.013, .014, .010, 18), up(.037)); ar.add(m.latao, cyl(.0072, .0072, .012, 14), up(.044)); ar.add(m.latao, cyl(.0105, .0105, .008, 6), up(.050)); ar.add(m.plast, cyl(.0085, .0085, .012, 16), up(.060)); ar.add(m.azul, rbox(.018, .016, .014, .003), up(.073)); ar.add(m.plast, tubo([up(.080), up(.092), up(.096).add(V(.014, 0, -.012)), up(.080).add(V(.030, 0, -.05))], .0036, 14, 7)); ar.fix(up(.052), [0, 1, 0], 'sensor');
+    const mp = E.peca('sensor_map', [-.04, .24, 0]), mx = XM(.236), my = yb + .177; mp.add(m.plast, rbox(.052, .020, .032, .005), [mx, my, 0]); mp.add(m.plast, rbox(.030, .010, .024, .004), [mx, my + .013, 0]); mp.add(m.branco, rbox(.018, .001, .014, .0004), [mx, my + .0185, 0]); mp.add(m.plast, rbox(.020, .014, .020, .003), [mx + .034, my, 0]); mp.add(m.plast, tubo([[mx + .044, my, 0], [mx + .056, my + .006, -.004], [mx + .064, my + .010, -.04], [mx + .060, my + .004, -.09]], .0036, 14, 7));
+    for (const e of [-1, 1]) mp.paraf([mx + e * .020, my + .011, e * .0125], [0, 1, 0], { r: .0048, mat: m.aco });
+    mp.add(m.plast, cyl(.0035, .0035, .012, 10), [mx - .031, my, 0], XD); mp.add(m.borr, tubo([[mx - .028, my, 0], [mx - .060, my + .002, 0], [XM(.336), my - .020, 0], [XM(.356), YPl + .045, 0], [XM(.352), YPl + .010, 0], [XM(.338), YPl - .004, 0]], .0052, 26, 9)); }
   }
 
   E.hits = () => comuns(E); return E.fim({ mark: { polia: mk.g, fixa: fixa.g } });
@@ -1125,7 +1131,7 @@ function carbOHC(E, { YD, CY, Z, yb, yt, plug }) {
   bombaMec(E, { px: -.086, py: .085, pz: .025, cano: [[-.152, .15, .03], [-.165, .20, .05], [-.225, .26, .07], [cx, y + .062, .11], [cx, y + .072, .074]] });
 }
 
-export function buildEngine(tipo) { return tipo === 'boxer' ? boxer() : /^(quatro|cinco|ohc)$/.test(tipo) ? quatroLinha(tipo) : seisLinha(tipo === 'injet', tipo === 'ohv'); }
+export function buildEngine(tipo) { return tipo === 'boxer' ? boxer() : /^(quatro|mpi|cinco|ohc)$/.test(tipo) ? quatroLinha(tipo) : seisLinha(tipo === 'injet', tipo === 'ohv'); }
 
 /* ================= INFORMAÇÕES ================= */
 const LISTA = {
@@ -1134,8 +1140,9 @@ const LISTA = {
   injet: 'tubo_ar filtro corpo_borb tps atuador_ml coletor flauta bico1 bico2 bico3 bico4 bico5 bico6 bobina vela1 vela2 vela3 vela4 vela5 vela6 cabo1 cabo2 cabo3 cabo4 cabo5 cabo6 correia alternador ventoinha polia sensor_temp sensor_rot sonda bomba_agua tampa_valv balancins cabecote escapamento radiador filtro_oleo medidor_ar'.split(' '),
   quatro: 'tubo_ar filtro corpo_borb tps atuador_ml coletor flauta bico1 bico2 bico3 bico4 bobina vela1 vela2 vela3 vela4 cabo1 cabo2 cabo3 cabo4 correia alternador ventoinha polia sensor_temp sensor_rot sonda bomba_agua tampa_valv balancins cabecote escapamento radiador filtro_oleo medidor_ar'.split(' '),
 };
+LISTA.mpi = LISTA.quatro.map(k => k === 'medidor_ar' ? 'sensor_map' : k).concat('sensor_ar');
 export const PECAS = LISTA;
-export const ORDEM = { boxer: [1, 4, 3, 2], seis: [1, 5, 3, 6, 2, 4], injet: [1, 5, 3, 6, 2, 4], quatro: [1, 3, 4, 2], ohc: [1, 3, 4, 2], ohv: [1, 3, 4, 2], cinco: [1, 2, 4, 5, 3] };
+export const ORDEM = { boxer: [1, 4, 3, 2], seis: [1, 5, 3, 6, 2, 4], injet: [1, 5, 3, 6, 2, 4], quatro: [1, 3, 4, 2], mpi: [1, 3, 4, 2], ohc: [1, 3, 4, 2], ohv: [1, 3, 4, 2], cinco: [1, 2, 4, 5, 3] };
 const vs = (p, n) => Array.from({ length: n }, (_, i) => p + (i + 1)), C4 = vs('cabo', 4), C6 = vs('cabo', 6), V6 = vs('vela', 6), V4 = vs('vela', 4);
 // '#' = mesmo número da peça
 const D = {
@@ -1180,6 +1187,8 @@ const D = {
   filtro_oleo: ['Filtro de óleo', 'Retém as impurezas do óleo.', { seis: [], injet: [], quatro: [] }],
   tubo_ar: ['Tubo de ar', 'Mangueira sanfonada que liga o medidor à borboleta.', { injet: [], quatro: [] }],
   medidor_ar: ['Medidor de massa de ar', 'Informa à central quanto ar está entrando.', { injet: ['tubo_ar'], quatro: ['tubo_ar'] }],
+  sensor_map: ['Sensor de pressão do coletor (MAP)', 'Mede a pressão dentro do coletor. Com ela, o giro e a temperatura do ar, a central calcula quanto ar entrou.', { mpi: [] }],
+  sensor_ar: ['Sensor de temperatura do ar', 'Ar frio é mais denso e pede mais combustível. Este sensor avisa a central.', { mpi: [] }],
   corpo_borb: ['Corpo de borboleta', 'Controla o ar que entra conforme o acelerador.', { injet: ['tubo_ar', 'tps', 'atuador_ml'], quatro: ['tubo_ar', 'tps', 'atuador_ml'] }],
   tps: ['Sensor de posição da borboleta (TPS)', 'Diz à central quanto o acelerador está aberto.', { injet: [], quatro: [] }],
   atuador_ml: ['Atuador de marcha lenta', 'Regula o ar que passa com o pé fora do acelerador.', { injet: [], quatro: [] }],
@@ -1192,16 +1201,18 @@ const D = {
 // motores derivados: ohv (como o seis a carburador), ohc (parte do quatro, com carburador) e cinco (como o quatro)
 { const ate = (l, n) => l.filter(k => !(+(k.match(/\d+$/) || [0])[0] > n)), sem = (l, r) => l.filter(k => !r.test(k)), INJE = /^(sonda|sensor|corpo|flauta|bico|medidor|tubo_ar|tps|atuador)/;
   for (const id in D) { const a = D[id][2]; if (a.seis) a.ohv = ate(a.seis, 4);
+    if (a.quatro) a.mpi = sem(a.quatro, /medidor_ar/);
     if (a.quatro) a.cinco = sem(a.quatro, /^cabo\d/).flatMap(k => /4$/.test(k) ? [k, k.replace('4', '5')] : [k]);
     if (!INJE.test(id) && (a.quatro || a.seis)) a.ohc = ate(sem(a.quatro || a.seis, INJE), 4); }
   Object.assign(D.filtro[2], { ohc: [] }); D.coletor[2].ohc = ['carburador']; D.bobina[2].ohc = ['tampa_dist']; D.tampa_valv[2].ohc = ['filtro']; D.cabecote[2].ohc = sem(D.cabecote[2].ohc, /bobina/).concat('distribuidor');
+  delete D.medidor_ar[2].mpi; D.filtro[2].mpi = ['tubo_ar', 'sensor_ar']; D.coletor[2].mpi.push('sensor_map');
   D.vela[2].cinco = ['bobina']; delete D.cabo[2].cinco; D.bobina[2].cinco = []; D.tampa_valv[2].cinco = ['bobina']; }
 // traz tanto o id base ('vela') quanto os ids numerados ('vela1'), estes já com 'antes' resolvido
 export const PECA_INFO = {};
 for (const [id, [n, d, antes]] of Object.entries(D)) {
   const lim = o => Object.fromEntries(Object.entries(antes).map(([t, a]) => [t, a.map(k => k.replace('#', o).replace('@', o < 3 ? 'd' : 'e'))]));
   PECA_INFO[id] = { n, d, antes: lim('') };
-  if (/^(vela|cabo|bico|pistao)$/.test(id)) for (let i = 1; i <= 6; i++) { const a = lim(i); if (i > 4) { delete a.boxer; delete a.quatro; delete a.ohv; delete a.ohc; if (i > 5) delete a.cinco; } PECA_INFO[id + i] = { n, d, antes: a }; }
+  if (/^(vela|cabo|bico|pistao)$/.test(id)) for (let i = 1; i <= 6; i++) { const a = lim(i); if (i > 4) { delete a.boxer; delete a.quatro; delete a.mpi; delete a.ohv; delete a.ohc; if (i > 5) delete a.cinco; } PECA_INFO[id + i] = { n, d, antes: a }; }
 }
 // ids concretos que precisam sair antes de `id` naquele tipo de motor
 export const antesDe = (tipo, id) => (PECA_INFO[id]?.antes[tipo] || []).slice();
