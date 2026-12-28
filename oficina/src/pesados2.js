@@ -172,11 +172,12 @@ function mb(bau) {
   if (bau) { // letreiro da transportadora
     for (const s of [1, -1]) { const ry = s > 0 ? 0 : PI; quadro(G, 2.30, 1.55, [-3.35, 2.74, s * 1.236], ry, 1024, 690, x => { x.translate(60, -60); x.scale(1.14, 1.14); sadia(x, '#b3322c', '#241d20', 1); x.fillStyle = '#2a2224'; x.font = 'bold 36px Arial,sans-serif'; x.textAlign = 'left'; x.fillText('PADRÃO DE QUALIDADE', 350, 642, 415); });
       quadro(G, 1.45, .36, [-3.45, 1.60, s * 1.256], ry, 1024, 254, x => { x.fillStyle = '#eceadf'; x.fillRect(0, 0, 1024, 254); x.fillStyle = '#2b3338'; x.textAlign = 'center'; x.font = 'bold 84px Arial,sans-serif'; x.fillText('TRANS RODO PANORAMA', 512, 118, 960); x.font = 'bold 56px Arial,sans-serif'; x.fillText('CONCÓRDIA - SC', 512, 200, 700); });
-      const h = b.at('z', s, 1.62, 1.33) ?? { p: [1.62, 1.33, s * 1.02] }; quadro(G, .35, .38, [1.45, 1.345, h.p[2] + s * .012], ry, 512, 568, x => { x.fillStyle = '#c4604f'; x.fillRect(30, 10, 452, 118); x.fillStyle = '#9c2a1c'; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(87 + i * 113, 69, 46, 0, 7); x.fill(); } x.beginPath(); x.moveTo(30, 146); x.lineTo(482, 146); x.lineTo(482, 330); x.quadraticCurveTo(476, 470, 256, 545); x.quadraticCurveTo(36, 470, 30, 330); x.fill(); x.translate(62, 150); x.scale(.52, .42); sadia(x, '#f2efe6', '#f2efe6', 0); }); } }
+      const h = b.at('z', s, 1.62, 1.33) ?? { p: [1.62, 1.33, s * 1.02] }; quadro(G, .35, .38, [1.45, 1.345, h.p[2] + s * .012], ry, 512, 568, brasao); } }
   return G;
 }
 // logotipo pintado: S de pincel e "adia" em listras
 function quadro(G, w, h, p, ry, W, H, f) { if (typeof document === 'undefined') return; const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); f(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), S('#ffffff', .45, 0, { map: t, transparent: true, depthWrite: false })); m.position.set(...p); m.rotation.y = ry; m.name = 'nome'; m.raycast = () => {}; G.add(m); }
+const brasao = x => { x.fillStyle = '#c4604f'; x.fillRect(30, 10, 452, 118); x.fillStyle = '#9c2a1c'; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(87 + i * 113, 69, 46, 0, 7); x.fill(); } x.beginPath(); x.moveTo(30, 146); x.lineTo(482, 146); x.lineTo(482, 330); x.quadraticCurveTo(476, 470, 256, 545); x.quadraticCurveTo(36, 470, 30, 330); x.fill(); x.translate(62, 150); x.scale(.52, .42); sadia(x, '#f2efe6', '#f2efe6', 0); }; // escudo com o nome, em 512x568
 function sadia(x, cor, corS, listra) {
   x.strokeStyle = cor; x.lineWidth = 66; x.lineCap = 'butt'; x.lineJoin = 'round'; const q = (...p) => { x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) x.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); x.stroke(); }, l = (a, b, c, d) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); };
   for (const o of [0, 372]) { q(284 + o, 356, 280 + o, 284, 322 + o, 284, 364 + o, 284, 364 + o, 340); l(364 + o, 335, 364 + o, 586); q(360 + o, 412, 288 + o, 425, 288 + o, 484, 288 + o, 556, 322 + o, 552, 350 + o, 548, 364 + o, 505); }
@@ -188,17 +189,20 @@ function sadia(x, cor, corS, listra) {
 }
 const m1113 = () => mb(false), m1113b = () => mb(true);
 // baú frigorífico: chapa branca, saia nervurada na cor e o aparelho de frio sobre a cabine
-function bauFrio(b) {
-  const x0 = -5.80, x1 = .36, y0 = 1.24, y1 = 3.52, w = 1.215, xm = (x0 + x1) / 2, L = x1 - x0, ys = 1.92;
-  cx(b, 'aro', xm, (y0 + y1) / 2, 0, L, y1 - y0, w * 2, .03);
-  for (const s of [1, -1]) { cx(b, 'paint2t', xm, (y0 + ys) / 2, s * (w + .004), L - .02, ys - y0, .012, 0); for (let i = 0; i < 9; i++) cx(b, 'paint2t', xm, y0 + .04 + i * .076, s * (w + .012), L - .03, .034, .020, .006); for (const y of [y0, y1 - .02]) cx(b, 'steel', xm, y, s * (w + .006), L + .01, .05, .03, .006); for (const x of [x0 + .01, x1 - .01]) cx(b, 'steel', x, (y0 + y1) / 2, s * (w - .004), .05, y1 - y0, .035, .006); for (let i = 1; i < 6; i++) cx(b, 'gap', lerp(x0, x1, i / 6), (ys + y1) / 2, s * (w + .001), .006, y1 - ys - .05, .003, 0); }
+function bauFrio(b, o = {}) { // o: x0,x1 (cauda e testa), y0,y1, ys (alto da parte na cor), nerv (chapa toda nervurada), a,y2,y3,z (aparelho de frio), tp (faixa do letreiro), yl (longarina; 0 = sem)
+  mat(); const { x0 = -5.80, x1 = .36, y0 = 1.24, y1 = 3.52, w = 1.215, ys = 1.92, nerv, a = 1.92, y2 = 2.72, y3 = 3.44, z = 1.02, tp = .12, yl = 1.07 } = o, M = mats(), xm = (x0 + x1) / 2, L = x1 - x0; M.bauB ??= S('#d4d3cb', .42, .1); M.bauC ??= S('#e9e1c4', .45, .05); const bc = nerv ? 'bauC' : 'bauB';
+  cx(b, bc, xm, (y0 + y1) / 2, 0, L, y1 - y0, w * 2, .03);
+  if (nerv) for (const s of [1, -1]) { // chapa toda em nervuras deitadas: creme em cima, na cor embaixo
+    const n = Math.round((y1 - y0 - .10) / .078), h = (y1 - y0 - .10) / n; for (let i = 0; i < n; i++) { const Y = y0 + .04 + i * h, m = Y + h / 2 < ys ? 'paint2t' : bc, P = [[0, .002], [.30, .002], [.42, .018], [.86, .018], [1, .002]]; for (let k = 0; k < 4; k++) { const [u, d] = P[k], [v, e] = P[k + 1], l = hypot((v - u) * h, e - d), N = [0, (d - e) / l, s * (v - u) * h / l], q = (x, t, g) => ({ p: [x, Y + t * h, s * (w + g)], n: N }); b.quad(m, q(x0 + .03, u, d), q(x1 - .03, u, d), q(x1 - .03, v, e), q(x0 + .03, v, e)); } }
+    for (const y of [y0 + .01, y1 - .03]) cx(b, y > ys ? bc : 'steel', xm, y, s * (w + .010), L + .01, .07, .04, .006); for (const x of [x0 + .015, x1 - .015]) cx(b, bc, x, (y0 + y1) / 2, s * (w + .004), .05, y1 - y0, .045, .006);
+  } else for (const s of [1, -1]) { cx(b, 'paint2t', xm, (y0 + ys) / 2, s * (w + .004), L - .02, ys - y0, .012, 0); for (let i = 0; i < 9; i++) cx(b, 'paint2t', xm, y0 + .04 + i * .076, s * (w + .012), L - .03, .034, .020, .006); for (const y of [y0, y1 - .02]) cx(b, 'steel', xm, y, s * (w + .006), L + .01, .05, .03, .006); for (const x of [x0 + .01, x1 - .01]) cx(b, 'steel', x, (y0 + y1) / 2, s * (w - .004), .05, y1 - y0, .035, .006); for (let i = 1; i < 6; i++) cx(b, 'gap', lerp(x0, x1, i / 6), (ys + y1) / 2, s * (w + .001), .006, y1 - ys - .05, .003, 0); }
   // portas de trás
-  cx(b, 'gap', x0 - .002, (y0 + y1) / 2, 0, .004, y1 - y0 - .1, .012, 0); cx(b, 'paint2t', x0 - .004, (y0 + ys) / 2, 0, .010, ys - y0 - .06, w * 2 - .10, 0); b.both(s => { for (const z of [.16, .30]) cil(b, 'steel', [x0 - .035, (y0 + y1) / 2, s * z], [0, 1, 0], .012, y1 - y0 - .16, 10); for (const y of [y0 + .25, 2.2, 2.9, y1 - .25]) { cx(b, 'steel', x0 - .015, y, s * (w - .13), .025, .07, .26, .006); cx(b, 'ferro', x0 - .03, y, s * .23, .03, .05, .22, .006); } });
+  cx(b, 'gap', x0 - .002, (y0 + y1) / 2, 0, .004, y1 - y0 - .1, .012, 0); cx(b, 'paint2t', x0 - .004, (y0 + ys) / 2, 0, .010, ys - y0 - .06, w * 2 - .10, 0); b.both(s => { for (const z of [.16, .30]) cil(b, 'steel', [x0 - .035, (y0 + y1) / 2, s * z], [0, 1, 0], .012, y1 - y0 - .16, 10); for (const y of [y0 + .25, y0 + (y1 - y0) * .42, y0 + (y1 - y0) * .73, y1 - .25]) { cx(b, 'steel', x0 - .015, y, s * (w - .13), .025, .07, .26, .006); cx(b, 'ferro', x0 - .03, y, s * .23, .03, .05, .22, .006); } });
   // longarinas e travessas
-  b.both(s => cx(b, 'ferro', xm, 1.07, s * .42, L - .1, .28, .07, 0)); for (let i = 0; i <= 10; i++) cx(b, 'ferro', lerp(x0 + .1, x1 - .1, i / 10), 1.19, 0, .06, .09, w * 2 - .08, 0);
+  if (yl) b.both(s => cx(b, 'ferro', xm, yl, s * .42, L - .1, .28, .07, 0)); for (let i = 0; i <= 10; i++) cx(b, 'ferro', lerp(x0 + .1, x1 - .1, i / 10), y0 - .05, 0, .06, .09, w * 2 - .08, 0);
   // aparelho de frio
-  const a = 1.92, y2 = 2.72, y3 = 3.44, z = 1.02; cx(b, 'aro', (x1 + a) / 2, (y2 + y3) / 2, 0, a - x1, y3 - y2, z * 2, .04); cx(b, 'preto', a + .002, (y2 + y3) / 2, 0, .006, y3 - y2 - .24, z * 2 - .34, 0); cx(b, 'aro', a + .008, (y2 + y3) / 2, 0, .02, y3 - y2 - .2, .06, 0); for (let i = 0; i < 9; i++) cx(b, 'steel', a + .006, y2 + .16 + i * .05, 0, .006, .010, z * 2 - .36, 0);
-  b.both(s => { cx(b, 'preto', a - .36, (y2 + y3) / 2 + .02, s * (z + .001), .42, .40, .006, 0); for (let i = 0; i < 7; i++) cx(b, 'steel', a - .36, y2 + .22 + i * .052, s * (z + .004), .40, .010, .006, 0); }); tubo(b, 'steel', [[x1 + .02, y2 + .1, -1.0], [x1 + .06, 2.2, -1.05], [x1 + .04, 1.3, -1.0]], .025, 8);
+  const yb = (y2 + .12 + y3 - tp) / 2, hb = y3 - tp - y2 - .12, nb = Math.round((hb - .08) / .05); cx(b, bc, (x1 + a) / 2, (y2 + y3) / 2, 0, a - x1, y3 - y2, z * 2, .04); cx(b, 'preto', a + .002, yb, 0, .006, hb, z * 2 - .34, 0); cx(b, bc, a + .008, yb, 0, .02, hb + .04, .06, 0); for (let i = 0; i < nb; i++) cx(b, 'steel', a + .006, yb - hb / 2 + .04 + i * .05, 0, .006, .010, z * 2 - .36, 0);
+  b.both(s => { cx(b, 'preto', a - .36, (y2 + y3) / 2 + .02, s * (z + .001), .42, .40, .006, 0); for (let i = 0; i < 7; i++) cx(b, 'steel', a - .36, y2 + .22 + i * .052, s * (z + .004), .40, .010, .006, 0); }); tubo(b, 'steel', [[x1 + .02, y2 + .1, -1.0], [x1 + .06, y2 - .52, -1.05], [x1 + .04, 1.3, -1.0]], .025, 8);
 }
 
 /* ================= Ford F-4000 ================= */
@@ -303,3 +307,4 @@ function valmet() {
   return pintaRodas(G);
 }
 export const VEIC2 = { m1113, m1113b, f4000, valmet };
+export { bauFrio, quadro, sadia, brasao };

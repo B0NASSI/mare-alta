@@ -404,3 +404,4 @@ function fnm() {
   return G;
 }
 export const VEIC1 = { jacare, s113, fnm };
+export { matP, matF, novo, farol, cabine, paralama, arco, tubo, cano, gap, letras, barra, rodaP, rodas, chassi, chassiF, tanque, retrovisor, interiorP };

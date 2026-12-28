@@ -457,6 +457,8 @@ Object.assign(DADOS, {
     potMax: { cv: 58, rpm: 2300, norma: 'DIN' }, torqueMax: { kgfm: 20.5, rpm: 1500 }, arranque: [180, 215] })
 });
 
+// FNM dos anos 70: mesmo bloco de 11 litros, mais forte
+for (const [k, n, q, cv] of [['fnm180', 'Seis em linha 11.0 FNM 180', 1.2, 180], ['fnm210', 'Seis em linha 11.0 FNM 210', 1.433, 215]]) { const F = DADOS.fnm; DADOS[k] = { ...F, base: 'fnm', nome: n, torque: F.torque.map(([r, t]) => [r, t > 0 ? t * q : t]), potMax: { ...F.potMax, cv }, torqueMax: { ...F.torqueMax, kgfm: Math.round(F.torqueMax.kgfm * q) } }; }
 /* ===================== FÍSICA ===================== */
 const lim = (x, a, b) => x < a ? a : x > b ? b : x;
 const deg = (a, b, x) => { x = lim((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
