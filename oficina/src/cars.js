@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEIC1, INFO1 } from './pesados1.js';
 import { VEIC3, INFO3 } from './fiats.js';
+import { VEIC4, INFO4 } from './gms.js';
 import { VEIC2, INFO2 } from './pesados2.js';
 
 const V3 = THREE.Vector3, { sin, cos, PI, abs, min, max, hypot, sqrt } = Math;
@@ -371,9 +372,14 @@ function wheelGeo(id, R, wid) {
     ring('alloy', [[r + .008, f + .001], [r + .004, f + .008], [r - .008, f + .008], [r * .55, f + .013], [.030, f + .015], [0, f + .015]].reverse());
     for (let i = 0; i < 10; i++) { const g = new THREE.ShapeGeometry(new THREE.Shape(rpoly([[r * .50, -.002], [r * .70, .024], [r - .012, .025], [r - .008, -.016], [r * .76, -.012]], .006, 3).map(q => new THREE.Vector2(...q)))); g.rotateZ(i / 10 * 2 * PI); const P = g.attributes.position; for (let k = 0; k < P.count; k++) { const q = hypot(P.getX(k), P.getY(k)); P.setZ(k, f + .0090 + .005 * (r - .008 - q) / (r * .45)); } w.geo('dark', g); }
     for (let i = 0; i < 4; i++) { const a = i / 4 * 2 * PI; w.lathe('dk2', [[0, .003], [.0085, .0025], [.0095, 0]], [.052 * cos(a), .052 * sin(a), f + .013], [0, 0, 1], 10); } w.lathe('dk2', [[0, .004], [.020, .003], [.022, 0]], [0, 0, f + .0145], [0, 0, 1], 16);
-  } else if (id === 'delrey') { // liga leve de época, raios finos em pé
-    ring('alloy', [[r + .006, f], [r + .004, f + .006], [r - .007, f + .005], [r - .016, f - .008], [r - .02, f - .02], [r - .022, -f]]); ring('alloy', [[.050, f + .004], [r - .012, f - .010], [r - .012, f - .02]]);
-    holes(16, r - .042, .026, .0085, f - .002); ring('alloy', [[0, f + .014], [.030, f + .013], [.036, f + .006], null, [.036, f + .006], [.052, f + .003], [.054, f - .02]]);
+  } else if (id === 'delrey') { // liga leve: coroa de janelas em volta do miolo liso, quatro porcas
+    ring('alloy', [[r + .006, f], [r + .004, f + .006], [r - .007, f + .005], [r - .016, f - .006], [r - .02, f - .02], [r - .022, -f]]); ring('alloy', [[.084, f + .006], [.090, f], [r - .012, f - .004], [r - .012, f - .02]]);
+    for (let i = 0; i < 16; i++) { const g = new THREE.ShapeGeometry(new THREE.Shape(rpoly([[.096, -.0095], [.096, .0095], [r - .022, .0155], [r - .022, -.0155]], .004, 3).map(q => new THREE.Vector2(...q)))); g.translate(0, 0, f + .0015); g.rotateZ(i / 16 * 2 * PI); w.geo('dark', g); }
+    ring('alloy', [[0, f + .010], [.030, f + .010], [.076, f + .008], [.086, f + .003], [.088, f - .01]]); for (let i = 0; i < 4; i++) { const a = i / 4 * 2 * PI + PI / 4; w.lathe('dk2', [[0, .004], [.010, .003], [.011, 0]], [.054 * cos(a), .054 * sin(a), f + .008], [0, 0, 1], 10); }
+  } else if (id === 'belina') { // aço esportivo com oito janelas e calotinha preta
+    ring('alloy', [[r + .006, f], [r + .004, f + .007], [r - .008, f + .006], [r - .016, f - .006], null, [r - .016, f - .006], [r - .05, f + .002], [.055, f + .010], [.050, f + .004]]); ring('steel', [[r - .014, f - .01], [r - .02, -f]]);
+    for (let i = 0; i < 8; i++) { const g = new THREE.ShapeGeometry(new THREE.Shape(rpoly([[r * .60, -.012], [r * .60, .012], [r - .020, .026], [r - .020, -.026]], .006, 3).map(q => new THREE.Vector2(...q)))); const P = g.attributes.position; g.rotateZ(i / 8 * 2 * PI); for (let k = 0; k < P.count; k++) P.setZ(k, f + .012 - .010 * (hypot(P.getX(k), P.getY(k)) / r)); w.geo('dark', g); }
+    ring('dk2', [[0, f + .024], [.026, f + .023], [.034, f + .016], [.036, f + .004]]);
   } else if (id === 'kadett') { // liga leve de época: cinco pares de raios chatos
     ring('alloy', [[r + .006, f], [r + .004, f + .006], [r - .007, f + .005], [r - .016, f - .008], [r - .02, f - .02], [r - .022, -f]]);
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
@@ -417,12 +423,13 @@ export const CAR_INFO = {
   kadett: { nome: 'Kadetão GSi 2.0 (1993)', L: 4.07, W: 1.66, H: 1.39, WB: 2.52, massa: 1065, cx: .32, area: 1.90, R: .298, motor: 'quatro', engineAt: 'frente', cores: [{ n: 'Vermelho', c: '#b3131a' }, { n: 'Branco', c: '#eeeeea' }, { n: 'Preto', c: '#0d0e10' }, { n: 'Prata metálico', c: '#b0b4b8' }, { n: 'Azul metálico', c: '#1d3f78' }, { n: 'Verde metálico', c: '#1f4a42' }, { n: 'Cinza metálico', c: '#565b61' }] },
   f147: { nome: 'Fiat 147 L 1.3 (1979)', L: 3.63, W: 1.54, H: 1.35, WB: 2.225, massa: 790, cx: .47, area: 1.78, R: .281, motor: 'ohc', engineAt: 'frente', cores: [{ n: 'Laranja', c: '#cf5a1c' }, { n: 'Amarelo', c: '#dcb02a' }, { n: 'Branco', c: '#eceadf' }, { n: 'Vermelho', c: '#a51c1a' }, { n: 'Azul', c: '#2f6390' }, { n: 'Verde', c: '#3f6d46' }, { n: 'Bege', c: '#c9b88e' }] },
   corcel: { nome: 'Corcel II L 1.6 (1982)', L: 4.47, W: 1.66, H: 1.35, WB: 2.44, massa: 960, cx: .44, area: 1.90, R: .290, motor: 'ohv', engineAt: 'frente', cores: [{ n: 'Verde metálico', c: '#4a6a52' }, { n: 'Dourado', c: '#a98a4e' }, { n: 'Branco', c: '#eceadf' }, { n: 'Azul metálico', c: '#35587f' }, { n: 'Vermelho', c: '#8f1f1d' }, { n: 'Prata', c: '#aeb1b2' }, { n: 'Preto', c: '#0d0d0e' }] },
-  delrey: { nome: 'Del Rey Ghia 1.6 (1985)', L: 4.50, W: 1.67, H: 1.35, WB: 2.44, massa: 1040, cx: .43, area: 1.90, R: .290, motor: 'ohv', engineAt: 'frente', cores: [{ n: 'Prata', c: '#a8acae' }, { n: 'Azul metálico', c: '#27425f' }, { n: 'Dourado', c: '#9b8152' }, { n: 'Marrom metálico', c: '#4e3427' }, { n: 'Cinza metálico', c: '#575b5e' }, { n: 'Branco', c: '#eceadf' }, { n: 'Preto', c: '#0d0d0e' }] },
+  delrey: { nome: 'Del Rey Ghia 1.6 (1984)', L: 4.50, W: 1.67, H: 1.35, WB: 2.44, massa: 1040, cx: .43, area: 1.90, R: .290, motor: 'ohv', engineAt: 'frente', cores: [{ n: 'Dourado metálico', c: '#94844a' }, { n: 'Prata', c: '#a8acae' }, { n: 'Azul metálico', c: '#27425f' }, { n: 'Dourado', c: '#9b8152' }, { n: 'Marrom metálico', c: '#4e3427' }, { n: 'Cinza metálico', c: '#575b5e' }, { n: 'Branco', c: '#eceadf' }, { n: 'Preto', c: '#0d0d0e' }] },
+  belina: { nome: 'Del Rey Belina 1.6 (1987)', L: 4.50, W: 1.67, H: 1.35, WB: 2.44, massa: 1040, cx: .43, area: 1.90, R: .290, motor: 'ohv', engineAt: 'frente', cores: [{ n: 'Champanhe metálico', c: '#a08a6c' }, { n: 'Prata', c: '#a8acae' }, { n: 'Azul metálico', c: '#27425f' }, { n: 'Dourado', c: '#9b8152' }, { n: 'Marrom metálico', c: '#4e3427' }, { n: 'Cinza metálico', c: '#575b5e' }, { n: 'Branco', c: '#eceadf' }, { n: 'Preto', c: '#0d0d0e' }] },
   palio: { nome: 'Palio EDX 1.0 (1997)', L: 3.73, W: 1.61, H: 1.44, WB: 2.361, massa: 900, cx: .33, area: 2.0, R: .290, motor: 'mpi', engineAt: 'frente', cores: [{ n: 'Azul claro metálico', c: '#2d8fb8' }, { n: 'Vermelho', c: '#b0141b' }, { n: 'Branco', c: '#eeeeea' }, { n: 'Verde metálico', c: '#1d5a52' }, { n: 'Azul metálico', c: '#23468a' }, { n: 'Prata metálico', c: '#b2b6ba' }, { n: 'Cinza metálico', c: '#5a5f64' }, { n: 'Preto', c: '#0d0e10' }] },
   marea: { nome: 'Marea HLX 2.0 20V (1999)', L: 4.39, W: 1.74, H: 1.42, WB: 2.54, massa: 1290, cx: .32, area: 2.05, R: .305, motor: 'cinco', engineAt: 'frente', cores: [{ n: 'Azul metálico', c: '#1b3358' }, { n: 'Prata metálico', c: '#b3b7ba' }, { n: 'Vermelho metálico', c: '#7a1219' }, { n: 'Verde metálico', c: '#1e4640' }, { n: 'Preto', c: '#0d0e10' }, { n: 'Cinza metálico', c: '#565b61' }, { n: 'Branco', c: '#eeeeea' }] },
 };
 
-Object.assign(CAR_INFO, INFO1, INFO2, INFO3);
+Object.assign(CAR_INFO, INFO1, INFO2, INFO3, INFO4);
 const CARS = {
   /* ===== FUSCA ===== */
   besouro() {
@@ -563,7 +570,7 @@ const CARS = {
   omega() { return omegao(false); },
   suprema() { return omegao(true); },
   kadett() { return kadett(); },
-  f147() { return f147(); }, corcel() { return corcelao(false); }, delrey() { return corcelao(true); }, palio() { return palio(); }, marea() { return marea(); },
+  f147() { return f147(); }, corcel() { return corcelao(false); }, delrey() { return corcelao(true); }, belina() { return corcelao(true, true); }, palio() { return palio(); }, marea() { return marea(); },
 };
 
 /* ===== OPALA / CARAVAN 1976 ===== */
@@ -905,69 +912,75 @@ function f147() {
   return fin(b, 'f147', { R, wid: .150, FX, RX, tf: .676, tail: new V3(xr - .04, .275, .36), plate: 'ABC-1979', black: 1, forro: [-1.66, .85, .70] });
 }
 
-function corcelao(dr) { // Corcel II (duas portas, traseira caída) e Del Rey (quatro portas, três volumes)
-  const b = new B(), R = .290, FX = 1.385, RX = -1.055, xr = dr ? -2.235 : -2.20, xf = 2.165;
+function corcelao(dr, bel) { // Corcel II (traseira caída), Del Rey duas portas (três volumes) e a perua Belina
+  const b = new B(), R = .290, FX = 1.385, RX = -1.055, xr = bel ? -2.24 : dr ? -2.235 : -2.20, xf = 2.165;
   const side = pf([[0, -.060], [.09, -.032], [.22, -.012], [.42, 0], [.60, 0], [.64, -.012], [.80, -.016], [.92, -.024], [1, -.036]]);
   const topF = [[.80, .958], [.90, .938], [1.4, .902], [1.85, .860], [xf, .820]];
   shell(b, {
     R, ax: [FX, RX], ar: .33, xf, xr, step: .11, er: [.045, .045], zn: .8,
-    top: dr ? [[xr, .905], [-2.15, .925], [-1.8, .942], [-1.50, .955], [-1.40, .985], [-1.05, 1.272], [-.97, 1.308], [-.8, 1.328], [-.4, 1.345], [-.1, 1.345], [.08, 1.326], [.17, 1.292], ...topF]
+    top: bel ? [[xr, .790], [-2.225, .845], [-2.18, .900], [-2.10, .965], [-1.68, 1.262], [-1.60, 1.303], [-1.48, 1.326], [-1.1, 1.342], [-.5, 1.350], [-.1, 1.345], [.08, 1.326], [.17, 1.292], ...topF] : dr ? [[xr, .905], [-2.15, .925], [-1.8, .942], [-1.50, .955], [-1.40, .985], [-1.05, 1.272], [-.97, 1.308], [-.8, 1.328], [-.4, 1.345], [-.1, 1.345], [.08, 1.326], [.17, 1.292], ...topF]
       : [[xr, .880], [-2.12, .900], [-1.9, .915], [-1.76, .932], [-1.67, .962], [-.88, 1.274], [-.76, 1.304], [-.5, 1.330], [-.2, 1.345], [0, 1.338], [.10, 1.318], [.18, 1.284], ...topF],
-    bow: [[xr, 0], [-1.8, 0], [-1.45, -.06], [-.9, -.07], [-.5, 0], [-.1, 0], [.18, .10], [.8, .13], [1.3, .06], [xf, 0]],
-    belt: [[xr, .862], [-1.7, .895], [-1.0, .905], [-.3, .895], [.6, .888], [1.1, .872], [1.7, .838], [xf, .790]],
+    bow: [[xr, 0], ...(bel ? [[-2.1, -.05], [-1.6, -.05], [-1.2, 0]] : [[-1.8, 0], [-1.45, -.06], [-.9, -.07]]), [-.5, 0], [-.1, 0], [.18, .10], [.8, .13], [1.3, .06], [xf, 0]],
+    belt: [[xr, bel ? .765 : .862], ...(bel ? [[-2.12, .870]] : []), [-1.7, .895], [-1.0, .905], [-.3, .895], [.6, .888], [1.1, .872], [1.7, .838], [xf, .790]],
     hw: [[xr, .755], [-2.08, .795], [-1.7, .820], [-1.0, .832], [.4, .832], [1.4, .828], [1.85, .808], [2.08, .785], [xf, .765]],
     gw: [[xr, .67], [-1.8, .715], [-1.0, .745], [.5, .745], [1.0, .735], [1.8, .70], [xf, .66]],
-    sill: [[xr, .35], [-1.6, .28], [-.98, .215], [1.1, .21], [1.75, .27], [xf, .32]], crown: [[xr, .014], [-1, .026], [0, .03], [.8, .024], [xf, .016]],
-    rs: [[xr, .04], [0, .032], [xf, .042]], rr: [[xr, .045], [-1, .06], [.5, .06], [xf, .045]], rc: [[xr, .05], [-1, .08], [.3, .08], [xf, .055]], tum: [[xr, .42], [-1.0, dr ? .36 : .42], [0, .38], [xf, .40]],
+    sill: [[xr, .35], [-1.6, .28], [-.98, .215], [1.1, .21], [1.75, .27], [xf, .32]], crown: [[xr, bel ? .02 : .014], [-1, .026], [0, .03], [.8, .024], [xf, .016]],
+    rs: [[xr, .04], [0, .032], [xf, .042]], rr: [[xr, .045], [-1, .06], [.5, .06], [xf, .045]], rc: [[xr, .05], [-1, .08], [.3, .08], [xf, .055]], tum: [[xr, .42], [-1.0, bel ? .38 : dr ? .36 : .42], [0, .38], [xf, .40]],
     side: t => side(t), gc: .12, wf: [1.85, .035], lf: pf([[.3, -.03], [.48, 0], [.56, 0], [.80, -.040]]), wr: [-1.9, .03], lr: pf([[.3, -.03], [.48, 0], [.80, -.012], [.90, -.005]]),
   });
-  arch(b, FX, .335, { y: .300, ry: .328, y0: .25 }); arch(b, RX, .335, { y: .300, ry: .305, y0: .25 });
+  arch(b, FX, .335, { y: .300, ry: .328, y0: .25, lip: dr ? .024 : undefined }); arch(b, RX, .335, { y: .300, ry: .305, y0: .25, lip: dr ? .024 : undefined });
   const wy = .930, O = { rub: .008, trim: .012, r: .025 };
   if (dr) {
-    windowS(b, [[.61, wy, .03], [.13, 1.235, .05], [.0, 1.268, .08], [-.205, 1.276, .02], [-.205, wy, .02]], O);
-    windowS(b, [[-.285, wy, .02], [-.285, 1.276, .02], [-.72, 1.264, .04], [-.86, wy, .03]], O);
-    windowS(b, [[-.915, wy, .012], [-.79, 1.250, .02], [-.885, 1.238, .03], [-1.045, wy, .03]], { rub: .006, trim: .010, r: .02 });
+    windowS(b, [[.61, wy, .03], [.13, 1.235, .05], [.0, 1.268, .08], [-.42, 1.276, .02], [-.42, wy, .02]], O);
+    windowS(b, bel ? [[-.490, wy, .02], [-.490, 1.277, .02], [-1.40, 1.262, .07], [-1.70, 1.000, .06], [-1.72, wy, .04]] : [[-.490, wy, .02], [-.490, 1.274, .02], [-.83, 1.262, .05], [-1.10, wy, .035]], O);
+    b.both(s => { b.strip('blk', 'z', s, [[-.455, wy], [-.455, 1.274]], .050, .003); if (bel) b.strip('blk', 'z', s, [[-1.02, wy], [-.99, 1.270]], .012, .006); });
   } else {
     windowS(b, [[.61, wy, .03], [.13, 1.232, .05], [.0, 1.265, .08], [-.42, 1.272, .02], [-.42, wy, .02]], O);
     windowS(b, [[-.505, wy, .02], [-.505, 1.270, .02], [-.70, 1.250, .08], [-1.17, 1.030, .06], [-1.24, wy, .04]], O);
   }
   b.both(s => b.strip('blk', 'z', s, [[.39, wy], [.34, 1.08]], .014, .005));
   windowX(b, 1, sym([[.03, 1.290, .001], [.490, 1.270, .06], [.610, .988, .05], [.03, .972, .001]]), { rub: .010, trim: .014 });
-  if (dr) { windowX(b, -1, sym([[.03, 1.245, .001], [.54, 1.226, .06], [.60, 1.000, .05], [.03, .990, .001]]), { rub: .010, trim: .014 }); desemb(b, 1.0, 1.24, .56, .50); }
+  if (bel) { windowX(b, -1, sym([[.03, 1.288, .001], [.50, 1.272, .07], [.625, .985, .07], [.03, .972, .001]]), { rub: .012, trim: .016 }); desemb(b, .99, 1.27, .58, .47); }
+  else if (dr) { windowX(b, -1, sym([[.03, 1.245, .001], [.54, 1.226, .06], [.60, 1.000, .05], [.03, .990, .001]]), { rub: .010, trim: .014 }); desemb(b, 1.0, 1.24, .56, .50); }
   else { windowY(b, [[.02, -.885, .001], [.50, -.87, .07], [.60, -1.50, .08], [.32, -1.578, .05], [.02, -1.60, .001]], .06, .012, .013); for (let i = 1; i < 11; i++) { const x = lerp(-.95, -1.52, i / 11); b.strip('dk2', 'y', 1, [[x + .035, -.48], [x, 0], [x + .035, .48]], .0025, 0, { step: .12 }); } }
-  b.both(s => b.strip('chrome', 'z', s, dr ? [[.65, .945], [.115, 1.268], [-.02, 1.296], [-.5, 1.302], [-.80, 1.286], [-.93, 1.255]] : [[.65, .945], [.115, 1.266], [-.02, 1.294], [-.45, 1.298], [-.70, 1.278]], .009, .008, { step: .07 }));
+  b.both(s => b.strip('chrome', 'z', s, dr ? [[.65, .945], [.115, 1.268], [-.02, 1.296], [-.5, 1.302], ...(bel ? [[-1.40, 1.292], [-1.52, 1.262]] : [[-.80, 1.286], [-.93, 1.255]])] : [[.65, .945], [.115, 1.266], [-.02, 1.294], [-.45, 1.298], [-.70, 1.278]], .009, .008, { step: .07 }));
   // vãos
   const saia = .275; gapS(b, [[.815, saia], [.815, .80], [.795, .895]]);
-  if (dr) { gapS(b, [[-.245, .905], [-.245, saia]]); gapS(b, [[.815, saia], [-.68, saia]]); gapS(b, [[-.90, .905], [-.875, .74], [-.76, .56], [-.68, .40], [-.68, saia]]); }
-  else { gapS(b, [[-.462, .905], [-.462, saia]]); gapS(b, [[.815, saia], [-.462, saia]]); }
+  { gapS(b, [[-.462, .905], [-.462, saia]]); gapS(b, [[.815, saia], [-.462, saia]]); }
   b.strip('gap', 'y', 1, openS([[0, 2.12], [.56, 2.10], [.645, 2.04], [.68, 1.5], [.685, .90]]).map(p => [p[1], p[0]]), .008, 0, { step: .05 });
-  b.strip('gap', 'y', 1, openS(dr ? [[0, -1.52], [.60, -1.48], [.645, -1.55], [.63, -2.18]] : [[0, -1.70], [.32, -1.685], [.60, -1.64], [.645, -1.72], [.62, -2.15]]).map(p => [p[1], p[0]]), .008, 0, { step: .05 });
+  if (bel) { b.strip('gap', 'x', -1, openS([[0, .580], [.400, .580], [.410, .830], [.670, .880], [.560, 1.310], [0, 1.322]]), .008, 0, { step: .04 }); b.strip('gap', 'z', -1, circ(-1.50, .770, .062, 22), .006, 0, { closed: true, step: .03 }); }
+  else b.strip('gap', 'y', 1, openS(dr ? [[0, -1.52], [.60, -1.48], [.645, -1.55], [.63, -2.18]] : [[0, -1.70], [.32, -1.685], [.60, -1.64], [.645, -1.72], [.62, -2.15]]).map(p => [p[1], p[0]]), .008, 0, { step: .05 });
   b.both(s => b.strip('paint2t', 'y', 1, [[2.05, s * .30], [1.4, s * .32], [1.0, s * .34]], .014, .004, { step: .08 }));
-  for (const x of dr ? [-.13, -.60] : [-.335]) macaneta(b, x, .815);
+  macaneta(b, -.335, .815);
   if (dr) mirror(b, .60, .905, 'blk', { s: [.08, .10, .165] }); else mirror(b, .60, .905, 'blk', { s: [.07, .09, .15] });
   // friso lateral: borracha com filete cromado
-  b.both(s => { const l = dr ? [[2.02, 1.755], [1.02, .828], [.802, -.232], [-.258, -.700], [-1.42, -2.09]] : [[2.02, 1.755], [1.02, .828], [.802, -.449], [-.475, -.690], [-1.42, -2.05]]; for (const [a, c] of l) { b.strip('blk', 'z', s, [[a, .560], [c, .560]], dr ? .050 : .034, .011, { step: .1 }); b.strip('chrome', 'z', s, [[a, .560], [c, .560]], .010, .015, { step: .1 }); } b.strip(dr ? 'steel' : 'blk', 'z', s, [[1.02, .240], [-.69, .240]], .040, .006, { step: .1 }); });
+  b.both(s => { const l = dr ? [[1.02, .828], [.802, -.449], [-.475, -.690]] : [[2.02, 1.755], [1.02, .828], [.802, -.449], [-.475, -.690], [-1.42, -2.05]]; for (const [a, c] of l) { b.strip('blk', 'z', s, [[a, .560], [c, .560]], dr ? .050 : .034, .011, { step: .1 }); b.strip('chrome', 'z', s, [[a, .560], [c, .560]], .010, .015, { step: .1 }); } b.strip('blk', 'z', s, [[1.02, .240], [-.69, .240]], .040, .006, { step: .1 }); });
   // frente
   const xg = FXd(b, 0, .66, xf);
   b.cut('x', 1, rpoly(sym([[.01, .752, .001], [.752, .744, .02], [.752, .560, .02], [.01, .560, .001]]), .018), 'blk', { ...EXT, min: 1.8 });
   if (dr) { // grade de filetes em pé com moldura cromada, farol largo e pisca na ponta
     farolP(b, [[.395, .572], [.395, .732], [.650, .730], [.650, .572]], [[.525, .652, .066]], { min: 1.8, r: .012, aro: 'chrome' });
-    for (let i = -11; i <= 11; i++) b.strip('chrome', 'x', 1, [[i * .0315, .575], [i * .0315, .738]], .007, .014, { step: .08 });
-    b.strip('chrome', 'x', 1, rpoly(sym([[.01, .752, .001], [.365, .749, .01], [.365, .563, .01], [.01, .563, .001]]), .012), .014, .018, { closed: true, step: .06 }); b.box('chrome', [xg + .012, .772, 0], [.03, .020, .76], .008);
-    recX(b, 1, .672, .572, .84, .732, 'amber', { from: 'blk', deep: 2.04, r: .002 }); recX(b, 1, .672, .572, .84, .732, 'amber', { deep: 2.04, r: .002 }); recZ(b, 2.04, .574, 2.30, .732, 'amber', { deep: .70, r: .002 });
+    if (bel) for (let i = 0; i < 4; i++) b.strip('paint2t', 'x', 1, [[-.365, .590 + i * .045], [0, .590 + i * .045], [.365, .590 + i * .045]], .024, .020, { step: .08 });
+    else for (let i = -16; i <= 16; i++) b.strip('steel', 'x', 1, [[i * .0218, .575], [i * .0218, .738]], .0065, .014, { step: .08 });
+    if (!bel) b.strip('chrome', 'x', 1, rpoly(sym([[.01, .752, .001], [.365, .749, .01], [.365, .563, .01], [.01, .563, .001]]), .012), .014, .018, { closed: true, step: .06 }); b.box(bel ? 'paint2t' : 'chrome', [xg + .010, .768, 0], [.03, .016, .76], .006);
+    { const c = bel ? 'amber' : 'lens2'; recX(b, 1, .658, .572, .84, .732, 'silver', { from: 'blk', deep: 2.04, r: .002 }); recX(b, 1, .658, .572, .84, .732, 'silver', { deep: 2.04, r: .002 }); recZ(b, 2.04, .574, 2.30, .732, 'silver', { deep: .70, r: .002 }); b.both(s => { for (let i = 0; i < 6; i++) { const y = .590 + i * .026; b.strip('steel', 'x', 1, [[s * .662, y], [s * .762, y]].sort((a, c) => a[0] - c[0]), .010, .003, { step: .04 }); b.strip('steel', 'z', s, [[2.045, y], [2.150, y]], .010, .003, { step: .05 }); } b.strip('dk2', 'x', 1, [[s * .655, .572], [s * .655, .732]], .007, .010);  }); }
   } else { // Corcel: grade preta de filetes deitados
     farolP(b, [[.440, .574], [.440, .730], [.700, .727], [.700, .574]], [[.570, .652, .066]], { min: 1.8, r: .016, aro: 'steel' });
     for (let i = 0; i < 6; i++) b.strip(i % 5 ? 'dk2' : 'steel', 'x', 1, [[-.415, .582 + i * .030], [0, .582 + i * .030], [.415, .582 + i * .030]], .012, .014, { step: .1 });
     recZ(b, 2.04, .590, 2.30, .715, 'amber', { deep: .70 });
   }
-  gear(b, 'chrome', [xg + .014, .656, 0], [1, 0, 0], .028, .006);
-  const lam = blade(.128, .034), m = 'chrome';
-  bumper(b, m, 1, { x: 2.225, w: .838, r: .09, ret: .24, bow: .035, y: .452, prof: lam }); bumper(b, 'blk', 1, { x: 2.232, w: .842, r: .09, ret: .24, bow: .035, y: .462, prof: blade(.040, .036) });
-  bumper(b, m, -1, { x: -xr + .055, w: .832, r: .09, ret: .26, bow: .03, y: .462, prof: lam }); bumper(b, 'blk', -1, { x: -xr + .062, w: .836, r: .09, ret: .26, bow: .03, y: .472, prof: blade(.040, .036) });
+  if (dr) { const g = new THREE.SphereGeometry(1, 20, 12).scale(.052, .026, .010); b.geo('chrome', g, [xg + .020, .658, 0], [1, 0, 0]); b.geo('ovalF', new THREE.SphereGeometry(1, 20, 12).scale(.045, .020, .011), [xg + .0215, .658, 0], [1, 0, 0]); } else gear(b, 'chrome', [xg + .014, .656, 0], [1, 0, 0], .028, .006);
+  const lam = blade(dr ? .105 : .128, dr ? .042 : .034), m = dr ? 'blk' : 'chrome'; if (dr) { mats().ovalF ??= S('#1b3f8f', .25, .2); }
+  bumper(b, m, 1, { x: 2.225, w: .838, r: .09, ret: .24, bow: .035, y: .452, prof: lam }); bumper(b, dr ? 'dk2' : 'blk', 1, { x: 2.232, w: .842, r: .09, ret: .24, bow: .035, y: .462, prof: blade(.040, dr ? .030 : .036) });
+  bumper(b, m, -1, { x: -xr + .055, w: .832, r: .09, ret: .26, bow: .03, y: .462, prof: lam }); bumper(b, dr ? 'steel' : 'blk', -1, { x: -xr + .062, w: .836, r: .09, ret: .26, bow: .03, y: dr ? .500 : .472, prof: blade(dr ? .022 : .040, dr ? .050 : .036) });
   if (!dr) b.both(s => b.box('amber', [2.262, .425, s * .56], [.016, .034, .15], .005));
   plate(b, 2.282, .435, 1);
   // traseira
-  if (dr) { // lanternas largas divididas em faixas
+  if (bel) { // duas filas: vermelho em cima, laranja e branco embaixo
+    recX(b, -1, .420, .590, .84, .800, 'blk', { r: .010, deep: -xr - .16 }); recZ(b, xr - .1, .590, xr + .115, .800, 'blk', { deep: .60, r: .006 }); recX(b, -1, .432, .602, .84, .788, 'red', { from: 'blk', deep: -xr - .16, r: .002 }); recZ(b, xr - .1, .602, xr + .105, .788, 'red', { from: 'blk', deep: .60, r: .002 });
+    recX(b, -1, .600, .602, .84, .690, 'amber', { from: 'red', deep: -xr - .16, r: .002 }); recZ(b, xr - .1, .602, xr + .105, .690, 'amber', { from: 'red', deep: .72, r: .002 }); recX(b, -1, .432, .602, .590, .705, 'white', { from: 'red', r: .002 }); b.both(s => { b.strip('dk2', 'x', -1, [[s * .595, .602], [s * .595, .788]], .008, .004); b.strip('dk2', 'x', -1, [[s * .432, .705], [s * .74, .698]], .005, .003); });
+    wiper(b, -1, .05, .975, .40, 1.05); b.lathe('chrome', [[0, .02], [.014, .016], [.018, 0]], [RXd(b, 0, .845, xr) - .002, .845, 0], [-1, 0, .001], 12);
+  } else if (dr) { // lanternas largas divididas em faixas
     recX(b, -1, .400, .585, .76, .815, 'blk', { r: .014, deep: -xr - .06 }); recX(b, -1, .410, .595, .84, .805, 'red', { from: 'blk', r: .002 }); recX(b, -1, .410, .595, .84, .805, 'red', { deep: -xr - .10, r: .002 }); recZ(b, xr - .1, .595, xr + .10, .805, 'red', { deep: .60, r: .002 }); recX(b, -1, .410, .740, .80, .805, 'amber', { from: 'red' }); recZ(b, xr - .1, .740, xr + .095, .805, 'amber', { from: 'red', deep: .66 }); recX(b, -1, .410, .595, .505, .735, 'white', { from: 'red' });
     b.both(s => { for (const y of [.648, .692, .738]) b.strip('chrome', 'x', -1, [[s * .412, y], [s * .755, y]], .005, .004, { step: .06 }); });
     b.cut('x', -1, rpoly(sym([[.01, .805, .001], [.385, .805, .01], [.385, .595, .01], [.01, .595, .001]]), .01), 'blk', { ...EXR, nmin: .3 }); b.strip('chrome', 'x', -1, rpoly(sym([[.01, .808, .001], [.388, .808, .01], [.388, .592, .01], [.01, .592, .001]]), .012), .010, .008, { closed: true, step: .06 });
@@ -976,12 +989,12 @@ function corcelao(dr) { // Corcel II (duas portas, traseira caída) e Del Rey (q
     b.both(s => { b.strip('chrome', 'x', -1, rpoly([[s * .455, .600], [s * .455, .790], [s * .745, .790], [s * .745, .600]], .016), .010, .009, { closed: true, step: .05 }); for (const y of [.665, .72]) b.strip('dk2', 'x', -1, [[s * .468, y], [s * .732, y]], .004, .003); });
     b.box('blk', [RXd(b, 0, .775, xr) - .008, .778, 0], [.03, .022, .42], .006);
   }
-  plate(b, RXd(b, 0, .69, xr) - .014, .690, -1);
+  plate(b, RXd(b, 0, bel ? .74 : .69, xr) - .014, bel ? .725 : .690, -1, 0);
   escapeT(b, xr, .285, .44); wiper(b, 1, -.06, .985, -.50, 1.02); wiper(b, 1, .50, .985, .06, 1.015);
   b.geo('chrome', new THREE.CylinderGeometry(.002, .003, .64, 6).rotateZ(.2), [1.02, 1.22, -.70]);
   interior(b, { dx: .66, dy: .895, dw: .64, sz: -.35, sr: .19, st: .5, sy: .47, hb: .50, seats: [[-.06, .35, .52], [-.06, -.35, .52], [-.80, 0, 1.18]], fx: .95, rx: -1.3, fy: .27 }); cabeca(b, -.35, 1.07, .35);
-  b.box('dark', [dr ? -1.22 : -1.38, .895, 0], [dr ? .40 : .62, .02, 1.16], .005);
-  return fin(b, dr ? 'delrey' : 'corcel', { R, wid: .170, FX, RX, tf: .722, tail: new V3(xr - .04, .285, .44), plate: dr ? 'ABC-1985' : 'ABC-1982', black: 1, forro: [dr ? -1.45 : -1.60, .93, .74] });
+  b.box('dark', [bel ? -1.55 : dr ? -1.22 : -1.38, bel ? .80 : .895, 0], [bel ? .85 : dr ? .40 : .62, .02, 1.16], .005);
+  return fin(b, bel ? 'belina' : dr ? 'delrey' : 'corcel', { R, wid: .170, FX, RX, tf: .722, tail: new V3(xr - .04, .285, .44), plate: bel ? 'ABC-1987' : dr ? 'ABC-1984' : 'ABC-1982', black: 1, forro: [bel ? -2.12 : dr ? -1.45 : -1.60, .93, .74] });
 }
 
 function palio() {
@@ -1157,7 +1170,7 @@ function fin(b, id, o) {
 
 export { B, fin, S, mats, toGeo, pf, rpoly, circ, crv, openS, mz, grow, rbox, latheZ, plate2, shell, arch, windowS, windowY, windowX, bumper, blade, seats, wheelSt, wiper, handle, mirror, plate, roundLamp, interior, wheelGeo, farolP, escapeT, loft, lerp, clamp, smooth };
 export function buildCar(id, opts = {}) {
-  if (!CARS.jacare) { Object.assign(CARS, VEIC1, VEIC2, VEIC3); }
+  if (!CARS.jacare) { Object.assign(CARS, VEIC1, VEIC2, VEIC3, VEIC4); }
   if (!CARS[id]) throw new Error('carro desconhecido: ' + id);
   const g = CARS[id](), U = g.userData, info = CAR_INFO[id], cor = info.cores[0].c;
   let p = opts.paint;

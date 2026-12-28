@@ -5,7 +5,7 @@ export const DENT=t=>/^(quatro|mpi|ohc|cinco)$/.test(t); // motores com correia 
 export const ATROPELA=t=>t=='cinco'; // pistão alcança a válvula se a correia arrebentar
 export const VENTEL=t=>/^(quatro|mpi|ohc|cinco)$/.test(t); // ventoinha elétrica
 export const CARDA=t=>t=='seis'||t=='injet'||DIESEL(t); // diferencial no eixo de trás
-export const NG={besouro:4,kombi:4,opala:4,caravan:4,omega:5,suprema:5,kadett:5,f147:4,corcel:4,delrey:5,palio:5,marea:5,mareaw:5,jacare:10,s113:10,fnm:8,m1113:5,m1113b:5,f4000:4,valmet:8};
+export const NG={besouro:4,kombi:4,opala:4,caravan:4,omega:5,suprema:5,kadett:5,f147:4,corcel:4,delrey:5,belina:5,palio:5,marea:5,mareaw:5,jacare:10,s113:10,fnm:8,m1113:5,m1113b:5,f4000:4,valmet:8};
 let modo=()=>0;export const defModo=f=>{modo=f};
 /* vale para o save em Realista e para o carro de cliente que entrou com defeito desse modo */
 export const real=c=>!!(c&&(modo()||c.ped&&c.ped.real));
