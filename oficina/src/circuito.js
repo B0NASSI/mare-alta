@@ -1,6 +1,6 @@
 /* Circuito do modo Realista: direção, curvas, pneus que esquentam e volta cronometrada */
 import {DIANT,GIRO} from './dados.js';
-import {CAMBIO,LIQ,prende,semToque,rotulo} from './pista.js';
+import {CAMBIO,LIQ,prende,semToque,rotulo,gira} from './pista.js';
 import {criaTrem} from './trem.js';
 const cl=(v,a,b)=>v<a?a:v>b?b:v,PI=Math.PI,R=Math.random,TX=t=>t?`${t/60|0}:${(t%60).toFixed(1).padStart(4,'0').replace('.',',')}`:'–',$=i=>document.getElementById(i);
 /* traçado visto de cima, em metros */
@@ -22,7 +22,7 @@ export function criaCircuito({THREE,amb,tex}){const cena=new THREE.Scene(),cam=n
  function botoes(){const p=q.pd;p.className='ci'+(am?' sm':'');p.innerHTML=`<div id="cv1">${tr.auto?'':'<button id="q5"><i></i><span>Embreagem</span></button>'}<div id="vo"><b></b><span>◀ Arraste ▶</span></div></div><div id="cv2">${am?'':'<button id="q4"><b>▼</b></button><button id="q2"><b>▲</b></button>'}<button id="q1">Freio</button><button id="q3" class="p">Acelerar</button></div>`;
   /* volante relativo: o centro é onde o dedo pousou. 62 px dão o batente (menos se pousou perto da borda da tela); passou do batente, o centro acompanha e a volta é na hora */
   let x0=0,re=62;prende($('vo'),a=>{x0=a.clientX;re=cl(x0-8,30,62);sA=0},()=>{sA=0},a=>{let d=a.clientX-x0;if(d>62){x0+=d-62;d=62}else if(d<-re){x0+=d+re;d=-re}const u=d/(d<0?re:62);sA=Math.sign(u)*Math.pow(cl((Math.abs(u)-.06)/.94,0,1),1.3)});
-  trava($('q1'),o=>fre=o);trava($('q3'),o=>ped=o);if(!am)for(const[i,d]of[['q2',1],['q4',-1]]){const b=$(i);semToque(b);b.onpointerdown=a=>{a.preventDefault();tr.marcha(d,v)}}
+  trava($('q1'),o=>fre=o);trava($('q3'),o=>ped=o);if(!am)for(const[i,d]of[['q2',1],['q4',-1]]){const b=$(i);semToque(b);b.onpointerdown=a=>{a.preventDefault();if(!tr.mar&&d>0&&v<1&&tr.sai>1){tr.mar=tr.sai-1;tr.marcha(d,v);if(tr.mar==tr.sai-1)tr.mar=0}else tr.marcha(d,v)}}
   const c=$('q5');if(c){let y0=0;prende(c,a=>{y0=a.clientY;emT=1;embA=1},()=>{emT=0;embA=0},a=>{embA=cl(1-(y0-a.clientY)/80,0,1)})}}
  /* sobe a imagem para o carro ficar acima dos botões (em pé) */
  function vista(){const w=innerWidth,h=innerHeight;cam.setViewOffset(w,h,0,w<h?q.pd.offsetHeight*.18:h*.1,w,h)}
@@ -51,7 +51,7 @@ export function criaCircuito({THREE,amb,tex}){const cena=new THREE.Scene(),cam=n
    const al=cl(Math.max(Math.abs(F2)/(k.m*A)*(dia?1.5:1.15),fr/(k.m*A)),0,.94),AL=A*Math.sqrt(1-al*al*(dia?.8:.55));let yT=v/LE*Math.tan(de);rat=Math.abs(yT*v)/AL;if(rat>1)yT*=1/rat;
    /* tração traseira com pé embaixo em curva: a traseira sai; contra-esterço traz de volta */
    let bT=0;if(bs&&!dia&&ped>.5&&tr.mar&&tr.mar<4&&rat>.72&&v>5)bT=Math.sign(de)*cl((F2/(k.m*A)-.16)*1.5,0,.55)*bs*(sE*de>0?1:.2);beta+=(bT-beta)*h*(Math.abs(bT)>Math.abs(beta)?1.7:3.2);yT+=(bT-beta)*.5;
-   yr+=(yT-yr)*Math.min(1,h*(8-3*rx.solta));psi-=yr*h;const pe=Math.max(0,rat-1);v=Math.max(0,v+(F2-dg-fr)/(k.m*1.05)*h-(pe*.9+Math.abs(beta)*3.2)*Math.min(v,8)*.22*h);const th=psi+beta*.9;X+=Math.cos(th)*v*h;Z-=Math.sin(th)*v*h;kmA+=v*h;freA+=fU*v*h;tr.derr=(tr.derr||0)+(pe+Math.abs(beta))*v*h;if(pe>.02||Math.abs(beta)>.12)tr.pat=1;T0+=h;if(volta)vt+=h;e.passo(h)}
+   yr+=(yT-yr)*Math.min(1,h*(8-3*rx.solta));psi-=yr*h;const pe=Math.max(0,rat-1);v=Math.max(0,v+(F2-dg-fr)/(k.m*1.05+(tr.mar&&tr.preso?gira(q,k.g[tr.mar-1]):0))*h-(pe*.9+Math.abs(beta)*3.2)*Math.min(v,8)*.22*h);const th=psi+beta*.9;X+=Math.cos(th)*v*h;Z-=Math.sin(th)*v*h;kmA+=v*h;freA+=fU*v*h;tr.derr=(tr.derr||0)+(pe+Math.abs(beta))*v*h;if(pe>.02||Math.abs(beta)>.12)tr.pat=1;T0+=h;if(volta)vt+=h;e.passo(h)}
   if(kmA>200)usoF();
   /* onde está na pista */{let b=1e9,bi=ix;for(let j=-14;j<=26;j++){const i=(ix+j+N)%N,p=P[i],d=(p.x-X)**2+(p.z-Z)**2;if(d<b){b=d;bi=i}}const pa=ix;let dl=bi-pa;if(dl>N/2)dl-=N;if(dl<-N/2)dl+=N;ac+=dl;ix=bi;lat=(X-P[bi].x)*nr[bi].x+(Z-P[bi].z)*nr[bi].z;const cz=pa<14&&bi>=14&&dl>0;if(cz){if(volta&&ac>N*.85){ult=vt;const r=q.fim({volta:vt});q.ef(r?'vitoria':'torque');q.diz(`Volta em ${TX(vt)}.${r?' Recorde!':''}`,5);vt=0;ac=0}else if(!volta||ac<=0||ac>N*.85){volta=1;vt=0;ac=0}}
    const o=Math.abs(lat)>LG/2+1.2;if(o){fora+=dt;if(!av.g){av.g=1;q.diz('Na grama o pneu não segura. Alivie e volte.',3)}}else fora=0;if(Math.abs(lat)>32||fora>14&&v<1.5)repoe();const zb=Math.abs(lat)>LG/2-.3&&!o&&cur(ix);if((zb||o)&&v>3){bmp-=dt*v;if(bmp<0){bmp=o?3+R()*5:1.1;q.ef('pancada',{g:(.12+.7*Math.max(rx.solta,q.mc.quica))*(o?1:.8)})}}}
