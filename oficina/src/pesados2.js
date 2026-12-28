@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { B, fin, S, mats, toGeo, pf, rpoly, circ, crv, grow, plate2, arch, windowS, windowX, bumper, blade, wheelSt, wiper, handle, plate, roundLamp, lerp, clamp, smooth } from './cars.js';
 export const INFO2 = {
-  m1113: { nome: 'Mercedes-Benz L 1113 (1977)', L: 7.0, W: 2.35, H: 2.5, WB: 4.2, massa: 4300, cx: .80, area: 5.2, R: .51, motor: 'om352', engineAt: 'frente', cores: [{ n: 'Azul', c: '#35618f' }, { n: 'Vermelho', c: '#a3201c' }, { n: 'Amarelo', c: '#dba722' }, { n: 'Verde', c: '#3d6a4c' }, { n: 'Branco', c: '#eceadf' }, { n: 'Laranja', c: '#cf5b1e' }, { n: 'Bege', c: '#ccbc93' }] },
+  m1113: { nome: 'Mercedes-Benz L 1113 (1977)', L: 7.0, W: 2.35, H: 2.5, WB: 4.2, massa: 4300, cx: .80, area: 5.2, R: .51, motor: 'om352', engineAt: 'frente', cores: [{ n: 'Azul esverdeado', c: '#4d8f9b' }, { n: 'Azul', c: '#35618f' }, { n: 'Vermelho', c: '#a3201c' }, { n: 'Amarelo', c: '#dba722' }, { n: 'Verde', c: '#3d6a4c' }, { n: 'Branco', c: '#eceadf' }, { n: 'Laranja', c: '#cf5b1e' }, { n: 'Bege', c: '#ccbc93' }] },
+  m1113b: { nome: 'Mercedes 1113 Baú Sadia (1980)', L: 9.35, W: 2.45, H: 3.52, WB: 4.52, massa: 7200, cx: .95, area: 7.9, R: .51, motor: 'om352', engineAt: 'frente', cores: [{ n: 'Azul Sadia', c: '#5fa3a8' }] },
   f4000: { nome: 'Ford F-4000 (1982)', L: 6.32, W: 2.12, H: 2.05, WB: 4.18, massa: 2550, cx: .65, area: 3.7, R: .39, motor: 'mwm4', engineAt: 'frente', cores: [{ n: 'Vermelho', c: '#a01d1b' }, { n: 'Branco', c: '#eceadf' }, { n: 'Azul', c: '#2b5486' }, { n: 'Verde', c: '#38624a' }, { n: 'Bege', c: '#c9b88f' }, { n: 'Prata', c: '#a9adb0' }, { n: 'Amarelo', c: '#d8a828' }] },
   valmet: { nome: 'Valmet 65 id (1978)', L: 3.35, W: 1.85, H: 2.1, WB: 1.95, massa: 2700, cx: .95, area: 2.6, R: .70, motor: 'mwm3', engineAt: 'frente', cores: [{ n: 'Amarelo Valmet', c: '#dca21a' }, { n: 'Vermelho', c: '#a8231c' }, { n: 'Azul', c: '#2a5688' }, { n: 'Verde', c: '#336245' }] },
 };
@@ -100,66 +101,104 @@ function traseira(b, x, y, w, sinal) { // travessa com lanternas e placa
 function espelho(b, x, y, z, s) { tubo(b, 'ferro', [[x, y - .26, s * z], [x + .02, y - .27, s * (z + .20)], [x + .02, y + .17, s * (z + .20)], [x, y + .14, s * (z - .07)]], .008, 6); b.box('blk', [x + .015, y - .05, s * (z + .20)], [.025, .30, .17], .01); b.box('mir', [x + .001, y - .05, s * (z + .20)], [.004, .27, .145], .002); }
 
 /* ================= Mercedes-Benz L 1113 ================= */
-function m1113() {
-  mat(); const b = new B(), R = .51, FX = 2.62, RX = -1.58; b.c = { R, ax: [FX, RX], ar: .6 };
+function mb(bau) {
+  mat(); const b = new B(), R = .51, FX = 2.22, RX = bau ? -2.30 : -1.98, E = bau ? .55 : 0; b.c = { R, ax: [FX, RX], ar: .6 };
   // cabine arredondada
-  const N = (y, xf, xr, w, rf, rr, bow, o) => ({ y, xf, xr, w, rf, rr, bow, ...o });
+  const N = (y, xf, xr, w, rf, rr, bow, o) => ({ y, xf, xr: xr - E, w, rf: rf * (y > 1.6 ? 1.28 : 1), rr, bow: bow * 1.15, ...o });
   cabine(b, [N(.80, 2.32, 1.08, .94, .12, .10, .02), N(.84, 2.34, 1.06, .97, .14, .11, .02), N(1.0, 2.36, 1.05, 1.0, .16, .12, .03), N(1.25, 2.38, 1.05, 1.02, .18, .13, .04), N(1.45, 2.39, 1.05, 1.02, .20, .14, .05), N(1.56, 2.40, 1.05, 1.01, .22, .14, .07), N(1.62, 2.40, 1.05, .995, .24, .15, .09), N(1.66, 2.385, 1.055, .985, .26, .15, .10), N(1.70, 2.37, 1.058, .978, .27, .15, .11), N(1.85, 2.315, 1.07, .96, .28, .16, .12), N(2.0, 2.26, 1.085, .94, .28, .17, .12), N(2.15, 2.20, 1.105, .917, .28, .18, .12), N(2.24, 2.16, 1.12, .90, .28, .19, .12), N(2.30, 2.13, 1.135, .882, .28, .20, .11), N(2.355, 2.08, 1.17, .845, .27, .21, .10), N(2.395, 2.01, 1.23, .785, .26, .22, .08), N(2.415, 1.94, 1.29, .72, .25, .22, .07)], .075, { ns: 12 });
-  // capô curto, largo e redondo, com o nariz abaulado
-  const se = (w, yb, yt, e, n = 13) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * PI / 2; return [w * Math.pow(cos(a), e), yb + (yt - yb) * Math.pow(sin(a), e * 1.02)]; }).map((p, i) => i === n ? [0, p[1]] : p);
-  const cs = [], wc = pf([[2.30, .965], [2.6, .90], [2.9, .815], [3.15, .765], [3.30, .74]]), tc = pf([[2.30, 1.695], [2.6, 1.665], [2.9, 1.625], [3.1, 1.575], [3.30, 1.52]]);
-  for (const x of [2.30, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0, 3.08, 3.15]) cs.push({ x, pts: se(wc(x), .67, tc(x), lerp(.50, .56, (x - 2.3))) });
-  for (let i = 1; i <= 6; i++) { const a = i / 6 * PI / 2, x = 3.15 + .17 * sin(a), k = 1 - cos(a); cs.push({ x, pts: se(wc(x) - .085 * k, .67, tc(x) - .12 * k, .56) }); }
-  const dxn = (z, y) => .10 * (z / .7) ** 2 + .16 * Math.max(0, y - 1.05) ** 2; for (const q of cs) { const k = smooth(2.75, 3.25, q.x); q.dx = (z, y) => k * dxn(z, y); }
-  casco(b, cs, 'side', [2.7, .9, 0], { y: (z, y, j) => y }, 'front');
-  // para-lamas largos com a borda redonda; farol na ponta
-  const cont = crv([[3.268, .64], [3.292, .84], [3.286, .98], [3.24, 1.10], [3.12, 1.187], [2.95, 1.225], [2.75, 1.24], [2.55, 1.235], [2.36, 1.20], [2.21, 1.12], [2.10, .98], [2.045, .82], [2.02, .66]], 5), arco = Array.from({ length: 41 }, (_, i) => { const a = lerp(.214, PI - .25, i / 40); return [FX + .535 * cos(a), .52 + .565 * sin(a)]; }); arco[0] = [3.143, .64]; const n = 36, C = rs(cont, n), Ar = rs(arco, n);
-  for (const s of [1, -1]) { const G = []; for (let i = 0; i <= n; i++) { const p = C[max(0, i - 1)], q = C[min(n, i + 1)], l = hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / l * -1, ny = -(q[0] - p[0]) / l, r = .085, zo = 1.135 - .06 * smooth(.55, 1, i / n) - .03 * (1 - smooth(0, .2, i / n)), row = [], pl = z => -.065 * clamp((z - .74) / .4, 0, 1.2) ** 2 * smooth(2.8, 3.2, C[i][0]); const crn = z => -.035 * clamp((z - .7) / .4, 0, 1) ** 2 * smooth(.25, .5, i / n) * (1 - smooth(.75, 1, i / n));
-      for (let k = 0; k <= 6; k++) { const z = lerp(.60, zo - r, k / 6); row.push([C[i][0] + pl(z), C[i][1] + crn(z), z * s]); }
-      for (let k = 1; k <= 5; k++) { const a = k / 5 * PI / 2, d = r * (1 - cos(a)), z = zo - r + r * sin(a); row.push([C[i][0] - nx * d + pl(z), C[i][1] - ny * d + crn(z), z * s]); }
-      const e = row[row.length - 1], a = Ar[i]; for (let k = 1; k <= 4; k++) { const t = k / 4; row.push([lerp(e[0], a[0], t), lerp(e[1], a[1], t), (zo + .012 * sin(t * PI)) * s]); }
+  // painel da frente: largo, baixo, de cantos bem redondos
+  const P = (y, xf, w, rf, bow) => ({ y, xf, xr: 2.80, w, rf, rr: .05, bow });
+  cabine(b, [P(.76, 3.27, 1.03, .24, .05), P(.80, 3.31, 1.055, .27, .05), P(.95, 3.345, 1.075, .30, .055), P(1.12, 3.35, 1.08, .31, .06), P(1.24, 3.33, 1.07, .31, .06), P(1.31, 3.295, 1.045, .31, .06), P(1.355, 3.24, 1.0, .30, .055), P(1.385, 3.17, .94, .28, .05)], .03, { ns: 14, nl: 6 });
+  // capô estreito e quase plano, caindo para a frente
+  const se = (w, yb, yt, e, n = 15) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * PI / 2; return [w * Math.pow(cos(a), e), yb + (yt - yb) * Math.pow(sin(a), e)]; }).map((p, i) => i === n ? [0, p[1]] : p);
+  const cs = [], wc = pf([[2.30, .86], [2.55, .79], [2.8, .735], [3.05, .69], [3.20, .665]]), tc = pf([[2.30, 1.735], [2.6, 1.705], [2.9, 1.655], [3.1, 1.610], [3.25, 1.565]]);
+  for (const x of [2.28, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0, 3.08, 3.14]) cs.push({ x, pts: se(wc(x), 1.18, tc(x), .42) });
+  for (let i = 1; i <= 6; i++) { const a = i / 6 * PI / 2, x = 3.14 + .11 * sin(a), k = 1 - cos(a); cs.push({ x, pts: se(wc(x) - .10 * k, 1.18, tc(x) - .085 * k, .44) }); }
+  const dxn = (z, y) => .10 * (z / .7) ** 2 + .05 * Math.max(0, y - 1.35) / .2; for (const q of cs) { const k = smooth(2.75, 3.2, q.x); q.dx = (z, y) => k * dxn(z, y); }
+  casco(b, cs, 'side', [2.7, 1.2, 0], { y: (z, y, j) => y }, 'front');
+  // para-lama: arco saltado, separado do painel, descendo até o estribo
+  const cont = crv([[3.02, .74], [3.04, .98], [3.0, 1.18], [2.88, 1.305], [2.66, 1.372], [2.40, 1.395], [2.14, 1.390], [1.90, 1.340], [1.70, 1.215], [1.56, 1.03], [1.475, .82], [1.44, .62]], 5), arco = Array.from({ length: 41 }, (_, i) => { const a = lerp(.32, PI - .16, i / 40); return [FX + .655 * cos(a), .53 + .695 * sin(a)]; }); const n = 36, C = rs(cont, n), Ar = rs(arco, n);
+  for (const s of [1, -1]) { const G = []; for (let i = 0; i <= n; i++) { const p = C[max(0, i - 1)], q = C[min(n, i + 1)], l = hypot(q[0] - p[0], q[1] - p[1]), nx = (q[1] - p[1]) / l, ny = -(q[0] - p[0]) / l, r = .07, zo = 1.155 - .015 * smooth(.6, 1, i / n) - .05 * (1 - smooth(0, .28, i / n)), row = [];
+      const crn = z => -.045 * clamp((z - .7) / .45, 0, 1) ** 2 * smooth(.2, .45, i / n) * (1 - smooth(.75, 1, i / n));
+      for (let k = 0; k <= 6; k++) { const z = lerp(.58, zo - r, k / 6); row.push([C[i][0], C[i][1] + crn(z), z * s]); }
+      for (let k = 1; k <= 5; k++) { const a = k / 5 * PI / 2, d = r * (1 - cos(a)), z = zo - r + r * sin(a); row.push([C[i][0] - nx * d, C[i][1] - ny * d + crn(z), z * s]); }
+      const e = row[row.length - 1], a = Ar[i]; for (let k = 1; k <= 4; k++) { const t = k / 4; row.push([lerp(e[0], a[0], t), lerp(e[1], a[1], t), (zo + .010 * sin(t * PI)) * s]); }
       row.push([a[0] + (a[0] - FX) * -.02, a[1] - (a[1] - .52) * .02, (zo - .004) * s]); row.push([a[0] + (a[0] - FX) * -.01, a[1] - (a[1] - .52) * .01, (zo - .05) * s]); G.push(row); }
     pele(b, G, 'front', [FX, .7, .6 * s]); }
   b.normals(42);
   // forro escuro da caixa de roda
-  b.both(s => { for (let i = 0; i < 24; i++) { const f = k => { const a = lerp(.25, PI - .22, k / 24); return [cos(a), sin(a)]; }, V = (k, z) => { const [c, q] = f(k); return { p: [FX + .550 * c, .53 + .585 * q, z * s], n: [-c, -q, 0] }; }; b.quad('dark', V(i, .56), V(i + 1, .56), V(i + 1, 1.0), V(i, 1.0)); b.tri3('dark', [FX, .53, .56 * s], V(i, .56).p, V(i + 1, .56).p, [0, 0, s]); } }); cx(b, 'dark', 2.72, .98, 0, 1.0, .5, 1.1, 0);
-  // grade: máscara trapezoidal de cantos redondos, barras horizontais e a estrela
-  const gy0 = .815, gy1 = 1.385, gp = rpoly(sym([[.41, gy1, .13], [.60, gy0 + .12, .16], [.52, gy0, .10]]), .13, 7), gw = y => { let m = 0; for (let i = 0; i < gp.length; i++) { const a = gp[i], c = gp[(i + 1) % gp.length]; if ((a[1] - y) * (c[1] - y) <= 0 && abs(a[1] - c[1]) > 1e-6) m = max(m, abs(lerp(a[0], c[0], (y - a[1]) / (c[1] - a[1])))); } return m; };
+  b.both(s => { for (let i = 0; i < 24; i++) { const f = k => { const a = lerp(.25, PI - .22, k / 24); return [cos(a), sin(a)]; }, V = (k, z) => { const [c, q] = f(k); return { p: [FX + .645 * c, .53 + .685 * q, z * s], n: [-c, -q, 0] }; }; b.quad('dark', V(i, .56), V(i + 1, .56), V(i + 1, 1.10), V(i, 1.10)); b.tri3('dark', [FX, .53, .56 * s], V(i, .56).p, V(i + 1, .56).p, [0, 0, s]); } }); cx(b, 'dark', 2.72, .98, 0, .9, .5, 1.1, 0);
+  // grade baixa e larga, com barras e a estrela
+  const gy0 = .905, gy1 = 1.235, gp = rpoly(sym([[.555, gy1, .10], [.610, 1.08, .10], [.555, gy0, .10]]), .10, 7), gw = y => { let m = 0; for (let i = 0; i < gp.length; i++) { const a = gp[i], c = gp[(i + 1) % gp.length]; if ((a[1] - y) * (c[1] - y) <= 0 && abs(a[1] - c[1]) > 1e-6) m = max(m, abs(lerp(a[0], c[0], (y - a[1]) / (c[1] - a[1])))); } return m; };
   b.cut('x', 1, gp, 'preto', { zone: ['front', 'side'], nmin: .05, min: 2.95 });
-  b.strip('grade', 'x', 1, gp, .045, .030, { closed: true, step: .04 }); b.strip('grade', 'x', 1, grow(gp, -.016), .012, .036, { closed: true, step: .04 });
-  for (let i = 0; i < 7; i++) { const y = lerp(gy0 + .065, gy1 - .055, i / 6), w = gw(y) - .02; b.strip('grade', 'x', 1, [[-w, y], [w, y]], .030, .020, { step: .10 }); }
-  { const y = 1.10, x = b.at('x', 1, 0, y).p[0] + .028; b.geo('chrome', new THREE.TorusGeometry(.135, .011, 6, 34), [x, y, 0], [1, 0, 0]); for (let k = 0; k < 3; k++) { const a = PI / 2 + k * 2 * PI / 3, u = [cos(a), sin(a)], v = [-u[1], u[0]], P = (r, t, h) => [x + h, y + u[1] * r + v[1] * t, -(u[0] * r + v[0] * t)]; for (const s of [1, -1]) { const A = P(0, 0, .016), T = P(.133, 0, .003), M = P(.030, s * .030 * 0 + s * .026, 0), nn = (p, q, r) => { const e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], f = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = hypot(...c) * (c[0] < 0 ? -1 : 1); return c.map(q => q / l); }; b.tri3('chrome', A, T, M, nn(A, T, M)); } } }
-  // vinco central e recorte do capô
-  b.strip('paint2t', 'y', 1, [[2.42, 0], [3.16, 0]], .035, .010); b.strip('grade', 'y', 1, [[2.44, 0], [3.14, 0]], .012, .015);
-  b.both(s => { b.strip('gap', 'z', s, [[2.40, 1.33], [2.8, 1.325], [3.16, 1.315]], .008, 0, { step: .05 }); }); b.strip('gap', 'x', 1, sym([[.02, 1.415], [.30, 1.41], [.50, 1.385], [.62, 1.34]]).sort((a, c) => a[0] - c[0]), .007, 0);
-  // faróis redondos nos para-lamas e piscas em cima
-  b.both(s => { const h = b.at('x', 1, s * .905, .965), d = [1, 0, s * .06]; b.lathe('paint2t', [[.140, -.09], [.136, -.01], [.122, .012]], [h.p[0] + .004, .965, s * .905], d, 32); roundLamp(b, [h.p[0] + .018, .965, s * .905], .098, d, { rim: .020 });
-    const t = b.at('y', 1, 3.05, s * .99); b.lathe('paint2t', [[.036, 0], [.030, .035], [.026, .04]], [3.05, t.p[1] - .005, s * .99], [0, 1, 0], 14); b.geo('amber', new THREE.SphereGeometry(1, 14, 10).scale(.055, .032, .034), [3.055, t.p[1] + .055, s * .99]); });
+  b.strip('paint2t', 'x', 1, grow(gp, .012), .030, .026, { closed: true, step: .04 }); b.strip('grade', 'x', 1, grow(gp, -.006), .010, .030, { closed: true, step: .04 });
+  for (let i = 0; i < 6; i++) { const y = lerp(gy0 + .035, gy1 - .035, i / 5), w = gw(y) - .012; b.strip('grade', 'x', 1, [[-w, y], [w, y]], .022, .020, { step: .10 }); }
+  { const y = 1.075, x = b.at('x', 1, 0, y).p[0] + .030; b.geo('chrome', new THREE.TorusGeometry(.128, .012, 6, 34), [x, y, 0], [1, 0, 0]); for (let k = 0; k < 3; k++) { const a = PI / 2 + k * 2 * PI / 3, u = [cos(a), sin(a)], v = [-u[1], u[0]], Q = (r, t, h) => [x + h, y + u[1] * r + v[1] * t, -(u[0] * r + v[0] * t)]; for (const s of [1, -1]) { const A = Q(0, 0, .016), T = Q(.127, 0, .003), M = Q(.030, s * .026, 0), nn = (p, q, r) => { const e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], f = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = hypot(...c) * (c[0] < 0 ? -1 : 1); return c.map(q => q / l); }; b.tri3('chrome', A, T, M, nn(A, T, M)); } } }
+  // capô: vinco, recorte e as duas entradas de ar da frente
+  b.strip(bau ? 'aro' : 'paint2t', 'y', 1, [[2.42, 0], [3.10, 0]], .030, .008);
+  b.both(s => { const e = rpoly([[s * .13, 1.525], [s * .50, 1.510], [s * .50, 1.425], [s * .13, 1.435]], .02, 3); b.cut('x', 1, e, 'preto', { zone: ['front', 'side', 'roof'], nmin: .02, min: 3.0 }); for (let i = 0; i < 3; i++) b.strip(bau ? 'aro' : 'paint2t', 'x', 1, [[s * .125, 1.443 + i * .037], [s * .505, 1.436 + i * .037]].sort((a, c) => a[0] - c[0]), .016, .020, { step: .08 });
+    b.strip('gap', 'z', s, [[2.62, 1.68], [2.60, 1.55], [2.60, 1.40]], .008, 0, { step: .05 }); b.box('chrome', [2.60, 1.42, b.at('z', s, 2.60, 1.45).p[2] + s * .010], [.03, .09, .016], .006); });
+  // faróis redondos no painel, ao lado da grade; piscas no para-lama
+  b.both(s => { const h = b.at('x', 1, s * .800, 1.075), d = [1, 0, s * .20]; b.lathe('paint2t', [[.128, -.08], [.124, -.004], [.112, .012]], [h.p[0] - .004, 1.075, s * .800], d, 32); roundLamp(b, [h.p[0] + .012, 1.075, s * .800], .092, d, { rim: .018 });
+    const t = b.at('y', 1, 2.72, s * 1.02); b.lathe('paint2t', [[.034, 0], [.028, .03], [.024, .035]], [2.72, t.p[1] - .005, s * 1.02], [0, 1, 0], 14); b.geo('amber', new THREE.SphereGeometry(1, 14, 10).scale(.050, .030, .032), [2.725, t.p[1] + .048, s * 1.02]); });
   // vidros
-  windowX(b, 1, rpoly(sym([[.70, 2.205, .10], [.845, 1.71, .10]]), .1, 6), { raw: 1, rub: .022, min: 1.9 }); windowX(b, -1, sym([[.46, 2.13, .07], [.46, 1.76, .07]]), { rub: .018 });
+  windowX(b, 1, rpoly(sym([[.745, 2.215, .12], [.885, 1.77, .12]]), .1, 6), { raw: 1, rub: .024, min: 1.75 }); windowX(b, -1, sym([[.46, 2.13, .07], [.46, 1.78, .07]]), { rub: .018 });
+  if (bau) windowS(b, [[1.03, 1.68, .05], [1.03, 2.15, .06], [.66, 2.13, .07], [.66, 1.68, .06]], { rub: .016 });
   windowS(b, [[2.12, 1.63, .05], [1.985, 2.17, .08], [1.31, 2.17, .08], [1.30, 1.63, .06]], { rub: .016 }); b.both(s => b.strip('blk', 'z', s, [[1.875, 1.64], [1.875, 2.16]], .020, .008));
+  if (bau) { b.both(s => b.cut('z', s, [[2.20, .80], [2.20, 1.545], [1.225, 1.545], [1.225, .80]], 'aro', { zone: ['side'], deep: .90 })); b.cut('y', 1, [[2.41, -1], [2.41, 1], [3.4, 1], [3.4, -1]], 'aro', { nmin: .02, deep: 1.535, zone: ['side', 'front', 'roof'] }); }
   // porta, dobradiças, maçaneta, calha
-  b.both(s => { b.strip('gap', 'z', s, [[2.21, 1.27], [2.20, 1.60], [2.045, 2.235], [1.24, 2.235], [1.215, 1.55], [1.215, .86], [2.03, .86]], .009, 0, { step: .035 }); for (const y of [1.30, 1.53]) { const h = b.at('z', s, 2.225, y); b.box('paint2t', [2.225, y, h.p[2] + s * .010], [.035, .06, .024], .007); } b.strip('paint2t', 'z', s, [[2.19, 2.20], [2.09, 2.285], [1.9, 2.292], [1.3, 2.292], [1.17, 2.26]], .018, .022, { step: .06 }); b.strip('paint2t', 'z', s, [[2.18, 1.555], [1.09, 1.555]], .020, .007, { step: .08 }); }); handle(b, 1.33, 1.47, 'chrome', .14);
+  b.both(s => { b.strip('gap', 'z', s, [[2.21, 1.27], [2.20, 1.60], [2.045, 2.235], [1.24, 2.235], [1.215, 1.55], [1.215, .86], [1.60, .86]], .009, 0, { step: .035 }); for (const y of [1.30, 1.53]) { const h = b.at('z', s, 2.225, y); if (y < 1.4) continue; b.box('paint2t', [2.225, y, h.p[2] + s * .010], [.035, .06, .024], .007); } b.strip('paint2t', 'z', s, [[2.19, 2.20], [2.09, 2.285], [1.9, 2.292], [1.3 - E, 2.292], [1.17 - E, 2.26]], .018, .022, { step: .06 }); b.strip('paint2t', 'z', s, [[2.18, 1.555], [1.09 - E, 1.555]], .020, .007, { step: .08 }); }); handle(b, 1.33, 1.47, 'chrome', .14);
   b.strip('paint2t', 'x', 1, sym([[.02, 2.30], [.35, 2.297], [.62, 2.28]]).sort((a, c) => a[0] - c[0]), .016, .014);
-  b.box('dk2', [2.33, 1.685, 0], [.05, .025, 1.0], .01); wiper(b, 1, .30, 1.695, .02, 1.96); wiper(b, 1, -.34, 1.695, -.62, 1.93);
+  b.box('dk2', [2.33, 1.745, 0], [.05, .025, 1.0], .01); wiper(b, 1, .30, 1.755, -.02, 1.99); wiper(b, 1, -.34, 1.755, -.64, 1.96);
   b.both(s => espelho(b, 2.17, 1.92, .975, s));
   // estribo e para-choque reto
-  b.both(s => { cx(b, 'ferro', 1.62, .60, s * .90, .72, .03, .30, .008); cx(b, 'ferro', 1.62, .72, s * .76, .72, .24, .012, 0); for (const x of [1.35, 1.9]) cx(b, 'ferro', x, .68, s * .82, .04, .2, .14, 0); });
-  bumper(b, 'aro', 1, { x: 3.45, w: 1.13, r: .10, ret: .10, bow: .015, y: .595, prof: [[-.03, -.105], [.0, -.115], [.012, -.105], [.018, -.06], [.018, .06], [.012, .105], [.0, .115], [-.03, .105]] }); b.both(s => { cx(b, 'ferro', 3.34, .60, s * .43, .22, .12, .03, 0); b.lathe('ferro', [[0, .02], [.03, .018], [.034, 0]], [3.468, .60, s * .43], [1, 0, 0], 12); }); plate(b, 3.474, .595, 1);
-  cx(b, 'preto', 3.16, .665, 0, .24, .03, 1.7, 0);
+  b.both(s => { tubo(b, 'aro', [[1.42, .66, s * 1.0], [1.40, .46, s * 1.04], [1.06, .46, s * 1.04], [1.04, .66, s * 1.0]], .014, 8); cx(b, 'ferro', 1.23, .465, s * .97, .32, .02, .14, .004); cx(b, 'ferro', 1.22, .70, s * .80, .46, .16, .012, 0); });
+  bumper(b, 'aro', 1, { x: 3.47, w: 1.15, r: .20, ret: .42, bow: .05, y: .680, prof: [[-.03, -.105], [.0, -.115], [.012, -.105], [.018, -.06], [.018, .06], [.012, .105], [.0, .115], [-.03, .105]] }); b.both(s => { cx(b, 'ferro', 3.30, .66, s * .43, .22, .12, .03, 0); b.lathe('ferro', [[0, .02], [.03, .018], [.034, 0]], [3.484, .68, s * .43], [1, 0, 0], 12); }); plate(b, 3.500, .680, 1);
+  cx(b, 'preto', 3.05, .77, 0, .34, .03, 1.7, 0);
   // interior
-  b.box('dk2', [2.22, 1.56, 0], [.24, .20, 1.72], .05); wheelSt(b, 2.02, 1.60, .46, .235, 1.35); for (const [z, w] of [[.46, .52], [-.30, .85]]) { b.box('seat', [1.50, 1.24, z], [.48, .16, w], .05); b.box('seat', [1.24, 1.53, z], [.13, .50, w], .05); } cx(b, 'dark', 1.7, .90, 0, 1.15, .04, 1.8, 0);
+  b.box('dk2', [2.22, 1.56, 0], [.24, .20, 1.72], .05); wheelSt(b, 2.02, 1.60, .46, .235, 1.35); for (const [z, w] of [[.46, .52], [-.30, .85]]) { b.box('seat', [1.50, 1.24, z], [.48, .16, w], .05); b.box('seat', [1.24, 1.53, z], [.13, .50, w], .05); } cx(b, 'dark', 1.55, 1.02, 0, 1.15, .04, 1.1, 0); if (bau) b.box('seat', [.82, 1.22, 0], [.50, .22, 1.8], .05);
   // chassi, tanque, escape
-  chassi(b, { x0: -3.42, x1: 3.17, y: .80, h: .20, z: .42, tr: [3.05, 2.2, 1.2, .3, -.7, -1.5, -2.4, -3.35], FX, RX, R, tf: .95, tt: .92, Lf: .92, Lt: 1.40, kd: 1, xc: 1.15 });
+  chassi(b, { x0: bau ? -5.80 : -3.42, x1: 3.17, y: .80, h: .20, z: .42, tr: [3.05, 2.2, 1.2, .3, -.7, -1.5, -2.4, -3.35, ...(bau ? [-4.2, -5.1, -5.7] : [])], FX, RX, R, tf: .95, tt: .92, Lf: .92, Lt: 1.40, kd: 1, xc: 1.15 });
   b.lathe('aro', [[0, 0], [.20, .004], [.215, .02], [.215, .68], [.20, .696], [0, .70]], [.05, .72, .72], [1, 0, 0], 26); for (const x of [.20, .60]) b.geo('ferro', new THREE.CylinderGeometry(.219, .219, .035, 26, 1, true).rotateZ(PI / 2), [x, .72, .72]); cil(b, 'ferro', [.62, .94, .72], [0, 1, 0], .035, .04, 12);
   cil(b, 'ferrug', [.45, .66, -.60], [1, 0, 0], .11, .75, 18); tubo(b, 'ferrug', [[1.4, .70, -.35], [.95, .66, -.52], [.8, .66, -.60]], .035, 10); tubo(b, 'ferrug', [[.1, .66, -.60], [-.25, .66, -.62], [-.42, .62, -.80], [-.45, .60, -1.02]], .035, 10); cx(b, 'blk', .02 - .55, .78, .60, .34, .26, .30, .015);
   // carroceria
-  carroceria(b, { x0: -3.44, x1: .93, y: 1.20, w: 1.14, yc: .90, zc: .42, tab: .145, nt: 3, malhal: .88, folhas: 2, fue: 8 }); traseira(b, -3.40, .93, .95);
-  b.both(s => { cx(b, 'blk', RX - .72, .78, s * .87, .012, .62, .56, 0); cx(b, 'ferro', RX - .70, 1.09, s * .87, .04, .04, .56, 0); });
-  const fr = rodaCam(R, .235, .272, { nut: 10, pc: .150, cu: .105, fur: 8 }), tr = rodaCam(R, .235, .272, { nut: 10, pc: .150, cu: .105, fur: 8, dupla: .155 });
-  const G = fin(b, 'm1113', { R, FX, RX, tail: new V3(-.45, .60, -1.04), plate: 'ABC-1977', black: 0, forro: [1.0, 2.45, 1.25], rodas: [[FX, .94, fr], [FX, -.94, fr], [RX, .87, tr], [RX, -.87, tr]].map(([x, z, geos]) => ({ x, z, R, geos })) });
-  for (const s of [1, -1]) { const h = b.at('z', s, 2.64, 1.415); dizer(G, 'L-1113', .30, .072, h.p.map((c, i) => c + h.n[i] * .010), h.n, '#eeeeea', 'bold #px Arial,sans-serif'); }
+  if (bau) { bauFrio(b); for (const q of [-3.38, -4.46]) { cil(b, 'fren', [q, R, 0], [0, 0, 1], .07, 1.84, 14); for (const s of [1, -1]) feixe(b, q, s * .44, .95, R + .13, 6, .075); } } else {
+  carroceria(b, { x0: -3.44, x1: .93, y: 1.20, w: 1.14, yc: .90, zc: .42, tab: .145, nt: 3, malhal: .88, folhas: 2, fue: 8 }); traseira(b, -3.40, .93, .95); }
+  if (bau) traseira(b, -5.78, .93, .95);
+  b.both(s => { cx(b, 'blk', (bau ? -5.70 : RX - .72), .78, s * .87, .012, .62, .56, 0); cx(b, 'ferro', (bau ? -5.68 : RX - .70), 1.09, s * .87, .04, .04, .56, 0); });
+  const fr = rodaCam(R, .235, .272, { m: bau ? 'bloco' : 'aro', nut: 10, pc: .150, cu: .105, fur: 8 }), tr = rodaCam(R, .235, .272, { m: bau ? 'bloco2' : 'aro', nut: 10, pc: .150, cu: .105, fur: 8, dupla: .155 });
+  const G = fin(b, bau ? 'm1113b' : 'm1113', { R, FX, RX, tail: new V3(-.45, .60, -1.04), plate: bau ? 'ABC-1980' : 'ABC-1977', black: 0, forro: [1.0 - E, 2.38, 1.40], rodas: [[FX, .94, fr], [FX, -.94, fr], ...(bau ? [RX, -3.38, -4.46] : [RX]).flatMap(x => [[x, .87, tr], [x, -.87, tr]])].map(([x, z, geos]) => ({ x, z, R, geos })) });
+  for (const s of [1, -1]) { const h = b.at('z', s, 2.84, 1.52); dizer(G, 'L-1113', .24, .058, h.p.map((c, i) => c + h.n[i] * .010), h.n, '#eeeeea', 'bold #px Arial,sans-serif'); }
+  if (bau) { // letreiro da transportadora
+    for (const s of [1, -1]) { const ry = s > 0 ? 0 : PI; quadro(G, 2.30, 1.55, [-3.35, 2.74, s * 1.236], ry, 1024, 690, x => { x.translate(60, -60); x.scale(1.14, 1.14); sadia(x, '#b3322c', '#241d20', 1); x.fillStyle = '#2a2224'; x.font = 'bold 36px Arial,sans-serif'; x.textAlign = 'left'; x.fillText('PADRÃO DE QUALIDADE', 350, 642, 415); });
+      quadro(G, 1.45, .36, [-3.45, 1.60, s * 1.256], ry, 1024, 254, x => { x.fillStyle = '#eceadf'; x.fillRect(0, 0, 1024, 254); x.fillStyle = '#2b3338'; x.textAlign = 'center'; x.font = 'bold 84px Arial,sans-serif'; x.fillText('TRANS RODO PANORAMA', 512, 118, 960); x.font = 'bold 56px Arial,sans-serif'; x.fillText('CONCÓRDIA - SC', 512, 200, 700); });
+      const h = b.at('z', s, 1.62, 1.33) ?? { p: [1.62, 1.33, s * 1.02] }; quadro(G, .35, .38, [1.45, 1.345, h.p[2] + s * .012], ry, 512, 568, x => { x.fillStyle = '#c4604f'; x.fillRect(30, 10, 452, 118); x.fillStyle = '#9c2a1c'; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(87 + i * 113, 69, 46, 0, 7); x.fill(); } x.beginPath(); x.moveTo(30, 146); x.lineTo(482, 146); x.lineTo(482, 330); x.quadraticCurveTo(476, 470, 256, 545); x.quadraticCurveTo(36, 470, 30, 330); x.fill(); x.translate(62, 150); x.scale(.52, .42); sadia(x, '#f2efe6', '#f2efe6', 0); }); } }
   return G;
+}
+// logotipo pintado: S de pincel e "adia" em listras
+function quadro(G, w, h, p, ry, W, H, f) { if (typeof document === 'undefined') return; const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); f(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), S('#ffffff', .45, 0, { map: t, transparent: true, depthWrite: false })); m.position.set(...p); m.rotation.y = ry; m.name = 'nome'; m.raycast = () => {}; G.add(m); }
+function sadia(x, cor, corS, listra) {
+  x.strokeStyle = cor; x.lineWidth = 66; x.lineCap = 'butt'; x.lineJoin = 'round'; const q = (...p) => { x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) x.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); x.stroke(); }, l = (a, b, c, d) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); };
+  for (const o of [0, 372]) { q(284 + o, 356, 280 + o, 284, 322 + o, 284, 364 + o, 284, 364 + o, 340); l(364 + o, 335, 364 + o, 586); q(360 + o, 412, 288 + o, 425, 288 + o, 484, 288 + o, 556, 322 + o, 552, 350 + o, 548, 364 + o, 505); }
+  l(512, 155, 512, 586); q(512, 320, 505, 284, 478, 284, 442, 284, 442, 350); l(442, 345, 442, 495); q(442, 490, 442, 554, 478, 554, 505, 554, 512, 515); l(590, 270, 590, 586);
+  if (listra) { x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; for (let y = 150; y < 600; y += 20) x.fillRect(225, y, 600, 6.5); x.globalCompositeOperation = 'source-over'; }
+  x.fillStyle = corS; x.beginPath(); x.ellipse(588, 206, 25, 42, 0, 0, 7); x.fill();
+  const c = new THREE.CatmullRomCurve3([[276, 122, 3], [244, 104, 20], [190, 100, 20], [140, 132, 17], [110, 190, 9], [105, 250, 8], [126, 312, 12], [175, 364, 18], [230, 410, 17], [268, 465, 12], [281, 525, 10], [262, 588, 16], [212, 614, 18], [158, 586, 13], [118, 526, 2]].map(p => new V3(...p))).getPoints(90), A = [], B2 = [];
+  c.forEach((p, i) => { const a = c[max(0, i - 1)], d = c[min(90, i + 1)], L = hypot(d.x - a.x, d.y - a.y) || 1, nx = -(d.y - a.y) / L, ny = (d.x - a.x) / L; A.push([p.x + nx * p.z, p.y + ny * p.z]); B2.unshift([p.x - nx * p.z, p.y - ny * p.z]); }); x.beginPath(); [...A, ...B2].forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.fill();
+}
+const m1113 = () => mb(false), m1113b = () => mb(true);
+// baú frigorífico: chapa branca, saia nervurada na cor e o aparelho de frio sobre a cabine
+function bauFrio(b) {
+  const x0 = -5.80, x1 = .36, y0 = 1.24, y1 = 3.52, w = 1.215, xm = (x0 + x1) / 2, L = x1 - x0, ys = 1.92;
+  cx(b, 'aro', xm, (y0 + y1) / 2, 0, L, y1 - y0, w * 2, .03);
+  for (const s of [1, -1]) { cx(b, 'paint2t', xm, (y0 + ys) / 2, s * (w + .004), L - .02, ys - y0, .012, 0); for (let i = 0; i < 9; i++) cx(b, 'paint2t', xm, y0 + .04 + i * .076, s * (w + .012), L - .03, .034, .020, .006); for (const y of [y0, y1 - .02]) cx(b, 'steel', xm, y, s * (w + .006), L + .01, .05, .03, .006); for (const x of [x0 + .01, x1 - .01]) cx(b, 'steel', x, (y0 + y1) / 2, s * (w - .004), .05, y1 - y0, .035, .006); for (let i = 1; i < 6; i++) cx(b, 'gap', lerp(x0, x1, i / 6), (ys + y1) / 2, s * (w + .001), .006, y1 - ys - .05, .003, 0); }
+  // portas de trás
+  cx(b, 'gap', x0 - .002, (y0 + y1) / 2, 0, .004, y1 - y0 - .1, .012, 0); cx(b, 'paint2t', x0 - .004, (y0 + ys) / 2, 0, .010, ys - y0 - .06, w * 2 - .10, 0); b.both(s => { for (const z of [.16, .30]) cil(b, 'steel', [x0 - .035, (y0 + y1) / 2, s * z], [0, 1, 0], .012, y1 - y0 - .16, 10); for (const y of [y0 + .25, 2.2, 2.9, y1 - .25]) { cx(b, 'steel', x0 - .015, y, s * (w - .13), .025, .07, .26, .006); cx(b, 'ferro', x0 - .03, y, s * .23, .03, .05, .22, .006); } });
+  // longarinas e travessas
+  b.both(s => cx(b, 'ferro', xm, 1.07, s * .42, L - .1, .28, .07, 0)); for (let i = 0; i <= 10; i++) cx(b, 'ferro', lerp(x0 + .1, x1 - .1, i / 10), 1.19, 0, .06, .09, w * 2 - .08, 0);
+  // aparelho de frio
+  const a = 1.92, y2 = 2.72, y3 = 3.44, z = 1.02; cx(b, 'aro', (x1 + a) / 2, (y2 + y3) / 2, 0, a - x1, y3 - y2, z * 2, .04); cx(b, 'preto', a + .002, (y2 + y3) / 2, 0, .006, y3 - y2 - .24, z * 2 - .34, 0); cx(b, 'aro', a + .008, (y2 + y3) / 2, 0, .02, y3 - y2 - .2, .06, 0); for (let i = 0; i < 9; i++) cx(b, 'steel', a + .006, y2 + .16 + i * .05, 0, .006, .010, z * 2 - .36, 0);
+  b.both(s => { cx(b, 'preto', a - .36, (y2 + y3) / 2 + .02, s * (z + .001), .42, .40, .006, 0); for (let i = 0; i < 7; i++) cx(b, 'steel', a - .36, y2 + .22 + i * .052, s * (z + .004), .40, .010, .006, 0); }); tubo(b, 'steel', [[x1 + .02, y2 + .1, -1.0], [x1 + .06, 2.2, -1.05], [x1 + .04, 1.3, -1.0]], .025, 8);
 }
 
 /* ================= Ford F-4000 ================= */
@@ -263,4 +302,4 @@ function valmet() {
   for (const s of [1, -1]) { dizer(G, 'VALMET', .36, .052, [.55, 1.3225, s * .2645], s > 0 ? 0 : PI, '#f2efe4', '900 #px Arial,sans-serif'); dizer(G, '65 id', .16, .048, [.20, 1.332, s * .2665], s > 0 ? 0 : PI, '#e8b32a', 'bold #px Arial,sans-serif'); }
   return pintaRodas(G);
 }
-export const VEIC2 = { m1113, f4000, valmet };
+export const VEIC2 = { m1113, m1113b, f4000, valmet };
