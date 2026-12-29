@@ -1,12 +1,12 @@
 // Scania P 93 H 250 cabine avançada, trucado com caçamba basculante
 import * as THREE from 'three';
 import { S, mats, fin, rpoly, plate2, arch, windowS, windowX, bumper, wiper, lerp } from './cars.js';
-import { matP, matT, rodaAlu, novo, cabine, paralama, arco, tubo, cano, gap, letras, rodaP, chassiF, retrovisor, interiorP } from './pesados1.js';
+import { matP, matT, rodaAlu, novo, cabine, paralama, arco, tubo, cano, gap, letras, chassiF, retrovisor, interiorP } from './pesados1.js';
 export const INFO6 = {
   p93: { nome: 'Scania P 93 H 250 caçamba (1996)', L: 7.6, W: 2.50, H: 3.05, WB: 4.0, massa: 10200, cx: .82, area: 7.4, R: .52, motor: 'sc113', engineAt: 'frente', cores: [{ n: 'Branco', c: '#ecece8' }, { n: 'Vermelho', c: '#a3191a' }, { n: 'Azul', c: '#1f4c8c' }, { n: 'Amarelo', c: '#dca61e' }, { n: 'Verde', c: '#1f5c46' }, { n: 'Prata', c: '#b0b4b8' }] },
 };
 const { PI, abs } = Math, V = (...a) => new THREE.Vector3(...a), R = .52;
-function matS() { matP(); matT(); const m = mats(); if (!m.cacamba) Object.assign(m, { cacamba: S('#15171a', .34, .25), cacDentro: S('#33363a', .7, .3, { side: 2 }), cobre: S('#b9775a', .35, .5), laranja: S('#d9730f', .5, .05), refl: S('#c81a17', .3, .1), malha: S('#26282b', .6, .2) }); }
+function matS() { matP(); matT(); const m = mats(); if (!m.cacamba) Object.assign(m, { cacamba: S('#15171a', .34, .25), cacDentro: S('#33363a', .7, .3, { side: 2 }), laranja: S('#d9730f', .5, .05), refl: S('#c81a17', .3, .1), malha: S('#26282b', .6, .2) }); }
 // [faixa principal, filete do meio, traço] conforme a pintura
 function coresP(c) { const h = {}; new THREE.Color(c).getHSL(h, THREE.SRGBColorSpace); return h.s < .25 ? ['#1c9187', '#c42a7d', '#c42a7d'] : h.h > .08 && h.h < .2 ? ['#1d4f9a', '#c9281e', '#c9281e'] : ['#ece9e0', '#e2a33c', '#ece9e0']; }
 
@@ -110,7 +110,7 @@ function p93() {
   // caixa laranja, bateria e bombona de ar atrás da cabine
   b.box('laranja', [X - .72, 1.34, .82], [.26, .24, .30], .03); b.box('blk', [X - .72, 1.475, .82], [.20, .03, .22], .01); b.box('blk', [1.50, .84, -.86], [.36, .34, .46], .03); b.box('dk2', [1.50, 1.02, -.86], [.38, .03, .48], .01);
   cano(b, 'polido', [[X - .55, .58, .45], [X - .80, .50, .70], [X - .88, .47, .95], [X - .92, .46, 1.20]], .042, 12, 12);
-  const d = rodaP(R, 'disco', false, true, 30).map(([k, g]) => [k === 'aro' ? 'dk2' : k === 'steel' ? 'cobre' : k, g]), t = rodaAlu(R, true, false, 26);
+  const d = rodaAlu(R, false, true), t = rodaAlu(R, true, false, 26);
   const G = fin(b, 'p93', { R, FX: X, RX: E[0], rodas: [[X, 1.02, d], [X, -1.02, d], ...E.flatMap(x => [[x, .93, t], [x, -.93, t]])].map(([x, z, geos]) => ({ x, z, R, geos })), tail: V(X - .94, .46, 1.24), plate: 'ABC-1996', black: 0, ...c });
   const U = G.userData, fx = {}; G.traverse(o => { if (/^faixa/.test(o.name)) o.material = fx[o.name] = o.material.clone(); }); let base; const pinta = c => { const k = coresP(c); for (let i = 0; i < 3; i++) fx['faixa' + (i + 1)]?.color.set(k[i]); }; pinta('#ecece8');
   Object.defineProperty(U, 'setCor', { configurable: true, enumerable: true, set(f) { base = f; }, get() { return c => { base?.(c); pinta(c); }; } });
