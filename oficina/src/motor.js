@@ -140,7 +140,7 @@ export function criaNucleo(sr) {
   monta('boxer');
 
   // ---- efeitos: listas de grãos [tipo, início s, duração s, ganho, f0, f1, Q/harmônicos, ataque s, sustentado]
-  const graos = [], dF1 = exp(-1 / (0.015 * sr)), dF2 = exp(-1 / (0.10 * sr)), FLG = 1.05;
+  const graos = [], dF1 = exp(-1 / (0.015 * sr)), dF2 = exp(-1 / (0.10 * sr)), FLG = 1.2;
   function grao(tipo, t0, dur, g, f0, f1, q, atk, sus) {
     if (graos.length > 90) graos.shift();
     graos.push({ tipo, t: -t0, dur, g, f0, f1: f1 || f0, q: q || 1, atk: atk || 0.0012, sus: sus || 0, ph: 0, b: tipo === 'r' ? BP(f0, q || 1) : null, k: 0 });
@@ -383,7 +383,8 @@ export function criaNucleo(sr) {
       }
       // -- corta contínua, volume, sala e limitador suave
       V.dcy = x - V.dcx + (1 - 280 / sr) * V.dcy; V.dcx = x; x = suj.p(V.dcy) * 0.35 + V.dcy * 0.65;
-      x *= s.vol * 0.62;
+      let fE = 0; for (const f of fls) fE = max(fE, f.e * f.v * max(0, 1 - f.n / (1.3 * sr))); V.dk = (V.dk || 0) + (fE - (V.dk || 0)) * 0.002;
+      x *= s.vol * 0.62 * (1 - 0.55 * V.dk);
       for (let k = fls.length - 1; k >= 0; k--) { // toca limpo, por fora dos filtros; se o pé volta ao acelerador, some rápido
         const f = fls[k], a = Math.floor(f.t), w = f.t - a; if (a >= FL.length - 1 || (f.n > 200 && f.e < 1e-4)) { fls.splice(k, 1); continue; }
         if (f.fim || (alvo.acel > 0.3 && f.n > 0.22 * sr)) f.e *= f.fim ? dF1 : dF2; else f.e += (1 - f.e) * 0.01;
