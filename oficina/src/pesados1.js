@@ -222,6 +222,16 @@ function rodaAlu(R, dupla, dianteira, seg = 30) { // alumínio polido, dez furos
   L('polido', dianteira ? [[0, fc + .145], [.030, fc + .143], [.040, fc + .13], [.046, fc + .09], [.075, fc + .08], [.086, fc + .065], [.092, fc + .02], [.104, fc + .01]] : [[0, fc + .19], [.045, fc + .188], [.058, fc + .172], [.062, fc + .10], [.085, fc + .09], [.095, fc + .07], [.099, fc + .015], [.108, fc + .008]], 24);
   return Object.entries(w.bk).map(([k, v]) => [k, toGeo(v)]);
 }
+function defletor(b, o) { // x0 frente, x1 trás
+  { const M = 12, N = 20, x0 = o.x0, x1 = o.x1, hd = t => .035 + .60 * (1 - (1 - t) ** 2.1), G = []; for (let i = 0; i <= M; i++) { const t = i / M, W = lerp(.93, .97, t), r = []; for (let j = 0; j <= N; j++) { const a = j / N * PI, c = cos(a), n = sin(a); r.push([lerp(x0, x1, t) - .10 * abs(c) ** 3 * (1 - t), 2.875 + o.dy + hd(t) * n ** .25, -sign(c) * abs(c) ** .38 * W]); } G.push(r); }
+    const nn = (i, j) => { const a = G[max(0, i - 1)][j], c = G[min(M, i + 1)][j], d = G[i][max(0, j - 1)], e = G[i][min(N, j + 1)], u = V(c[0] - a[0], c[1] - a[1], c[2] - a[2]), v = V(e[0] - d[0], e[1] - d[1], e[2] - d[2]), n = u.cross(v).normalize(); if (n.y * 1.0 + n.z * G[i][j][2] < 0) n.negate(); return n.toArray(); };
+    for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = (a, c) => ({ p: G[a][c], n: nn(a, c) }); b.quad('paint2t', q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)); }
+    for (let j = 1; j < N; j++) b.tri3('dark', G[M][0], G[M][j], G[M][j + 1], [-1, 0, 0]);
+    b.box('paint2t', [x0 - .10, 3.005 + o.dy, 0], [.20, .10, .66], .035, [0, 0, 1]); b.box('lens2', [x0 + .006, 3.02 + o.dy, 0], [.012, .036, .48], .004); b.both(s => { const L = []; for (let i = 1; i <= M; i++) { const g = G[i][s > 0 ? N - 6 : 6]; L.push({ p: g, n: nn(i, s > 0 ? N - 6 : 6) }); } b.sweep('paint2t', L, [[-.03, -.002], [-.016, .012], [.016, .012], [.03, -.002]]); }); }
+}
+function aletas(b, o) {
+  b.both(s => { const zy = y => (y - o.dy < 1.9 ? 1.176 : 1.176 - .095 * (y - o.dy - 1.9)) + o.dw, P = [[.425, 1.26], [.08, 1.26], [.08, 1.9], [.08, 3.20], [.40, 3.205], [.58, 3.17], [.72, 3.09], [.82, 2.98], [.87, 2.86], [.72, 2.80], [.56, 2.72], [.45, 2.60], [.43, 1.9]].map(p => [p[0] + o.dx, p[1] + o.dy]), g = plate2(P, .022, .004), A = g.attributes.position; for (let i = 0; i < A.count; i++) A.setZ(i, s * (zy(A.getY(i)) - .022 + A.getZ(i))); if (s < 0) { const q = A.array; for (let i = 0; i < q.length; i += 9) for (let k = 0; k < 3; k++) { const t = q[i + 3 + k]; q[i + 3 + k] = q[i + 6 + k]; q[i + 6 + k] = t; } } g.computeVertexNormals(); b.geo('paint2t', g); for (const y of [2.38 + o.dy]) b.box('gap', [.255 + o.dx, y, s * (zy(y) + .0045)], [.34, .008, .003], .001); for (const [x, y] of [[.16, 2.42], [.16, 3.08], [.16, 1.36]].map(p => [p[0] + o.dx, p[1] + o.dy])) b.box('dk2', [x, y, s * (zy(y) + .005)], [.04, .06, .003], .001); });
+}
 function s113() {
   matP(); matT(); const b = novo(), R = .51, FX = 2.0, RX = -2.2, w = 1.15;
   // cabine leito
@@ -275,13 +285,7 @@ function s113() {
   { const pr = [[1.74, 2.835], [1.92, 2.805], [2.055, 2.70], [2.105, 2.545], [2.155, 2.515]], N = 16, q = (i, j) => { const z = lerp(-1.13, 1.13, j / N), u = abs(z) / 1.13, p = pr[i]; return [p[0] - .20 * u ** 5 * (i ? 1 : .3) - .05 * u * u, p[1] - .035 * u ** 4, z]; }; for (let i = 0; i < 4; i++) for (let j = 0; j < N; j++) { const n = [[.15, 1, 0], [.5, .85, 0], [.85, .5, 0], [.6, .8, 0]][i], n2 = [[.3, .95, 0], [.7, .7, 0], [.97, .2, 0], [.6, .8, 0]][i]; const e = (a, c, m) => ({ p: q(a, c), n: m }); b.quad('fume', e(i, j, n), e(i, j + 1, n), e(i + 1, j + 1, n2), e(i + 1, j, n2)); }
     b.both(s => { { const a = q(1, s > 0 ? N - 2 : 2), c = q(2, s > 0 ? N - 2 : 2); b.box('white', [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, a[2]], [.13, .085, .012], .004, [.62, .78, 0]); } const j = s > 0 ? N : 0; for (let i = 0; i < 3; i++) b.quad('fume', { p: q(i, j), n: [0, 0, s] }, { p: q(i + 1, j), n: [0, 0, s] }, { p: [1.72, 2.60, s * 1.075], n: [0, 0, s] }, { p: [1.70, 2.66, s * 1.07], n: [0, 0, s] }); }); }
   // defletor alto de ombros redondos
-  { const M = 12, N = 20, x0 = 1.50, x1 = .30, hd = t => .035 + .60 * (1 - (1 - t) ** 2.1), G = []; for (let i = 0; i <= M; i++) { const t = i / M, W = lerp(.93, .97, t), r = []; for (let j = 0; j <= N; j++) { const a = j / N * PI, c = cos(a), n = sin(a); r.push([lerp(x0, x1, t) - .10 * abs(c) ** 3 * (1 - t), 2.875 + hd(t) * n ** .25, -sign(c) * abs(c) ** .38 * W]); } G.push(r); }
-    const nn = (i, j) => { const a = G[max(0, i - 1)][j], c = G[min(M, i + 1)][j], d = G[i][max(0, j - 1)], e = G[i][min(N, j + 1)], u = V(c[0] - a[0], c[1] - a[1], c[2] - a[2]), v = V(e[0] - d[0], e[1] - d[1], e[2] - d[2]), n = u.cross(v).normalize(); if (n.y * 1.0 + n.z * G[i][j][2] < 0) n.negate(); return n.toArray(); };
-    for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = (a, c) => ({ p: G[a][c], n: nn(a, c) }); b.quad('paint2t', q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)); }
-    for (let j = 1; j < N; j++) b.tri3('dark', G[M][0], G[M][j], G[M][j + 1], [-1, 0, 0]);
-    b.box('paint2t', [1.40, 3.005, 0], [.20, .10, .66], .035, [0, 0, 1]); b.box('lens2', [1.506, 3.02, 0], [.012, .036, .48], .004); b.both(s => { const L = []; for (let i = 1; i <= M; i++) { const g = G[i][s > 0 ? N - 6 : 6]; L.push({ p: g, n: nn(i, s > 0 ? N - 6 : 6) }); } b.sweep('paint2t', L, [[-.03, -.002], [-.016, .012], [.016, .012], [.03, -.002]]); }); }
-  // aletas laterais atrás da cabine
-  b.both(s => { const zy = y => (y < 1.9 ? 1.176 : 1.176 - .095 * (y - 1.9)), P = [[.425, 1.26], [.08, 1.26], [.08, 1.9], [.08, 3.20], [.40, 3.205], [.58, 3.17], [.72, 3.09], [.82, 2.98], [.87, 2.86], [.72, 2.80], [.56, 2.72], [.45, 2.60], [.43, 1.9]], g = plate2(P, .022, .004), A = g.attributes.position; for (let i = 0; i < A.count; i++) A.setZ(i, s * (zy(A.getY(i)) - .022 + A.getZ(i))); if (s < 0) { const q = A.array; for (let i = 0; i < q.length; i += 9) for (let k = 0; k < 3; k++) { const t = q[i + 3 + k]; q[i + 3 + k] = q[i + 6 + k]; q[i + 6 + k] = t; } } g.computeVertexNormals(); b.geo('paint2t', g); for (const y of [2.38]) b.box('gap', [.255, y, s * (zy(y) + .0045)], [.34, .008, .003], .001); for (const [x, y] of [[.16, 2.42], [.16, 3.08], [.16, 1.36]]) b.box('dk2', [x, y, s * (zy(y) + .005)], [.04, .06, .003], .001); });
+  defletor(b, { x0: 1.50, x1: .30, dy: 0 }); aletas(b, { dx: 0, dy: 0, dw: 0 });
   // buzinas e antenas no teto
   for (const [z, l] of [[.62, .30], [.76, .26], [-.62, .30]]) { b.lathe('blk', [[0, 0], [.022, .005], [.022, .06], [.014, .07], [.018, l * .6], [.050, l], [.045, l], [0, l * .7]], [1.40, 2.985, z], [1, 0, 0], 12); b.box('blk', [1.50, 2.94, z], [.04, .09, .03], .006); } b.both(s => { tubo(b, 'blk', [1.42, 2.84, s * .97], [1.36, 3.32, s * .99], .005, 6); b.lathe('blk', [[0, .03], [.02, .02], [.022, 0]], [1.42, 2.82, s * .97], [0, 1, 0], 10); });
   // degraus na cor, com pisos claros e SCANIA em relevo
@@ -404,4 +408,4 @@ function fnm() {
   return G;
 }
 export const VEIC1 = { jacare, s113, fnm };
-export { matP, matT, rodaAlu, matF, novo, farol, cabine, paralama, arco, tubo, cano, gap, letras, barra, rodaP, rodas, chassi, chassiF, tanque, retrovisor, interiorP };
+export { matP, matT, rodaAlu, defletor, aletas, desloca, matF, novo, farol, cabine, paralama, arco, tubo, cano, gap, letras, barra, rodaP, rodas, chassi, chassiF, tanque, retrovisor, interiorP };
