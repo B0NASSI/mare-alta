@@ -102,7 +102,7 @@ export function criaNucleo(sr) {
   const fA = new Fita(), fB = new Fita(), fC = new Fita(), bat = [0, 1, 2, 3].map(() => ({ o: 0, t: 1e9, g: 0, v: 0.5 })); let batI = 0, amEq = null, amLP = null, amHP = null, amAr = null, tin = null, can = null, can2 = null, lmLP = null, meHP = null, meLP = null;
 
   // pancada do FNM: um filtro por faixa do som medido, ganho na lenta e em carga
-  const BKF = [[62, 1.1], [125, 1.2], [230, 1.5], [365, 1.7], [540, 1.9], [765, 2.2], [1040, 2.2], [1390, 2.4], [1850, 2.2], [2550, 1.8], [3600, 1.5], [5800, 1.1]], BK0 = [0.192, 0.121, 1.548, 4.033, 5.058, 12.037, 8.166, 0.046, 0.041, 0.018, 0.025, 0.032], BK1 = [0.727, 1.064, 2.246, 2.81, 3.207, 7.254, 0.614, 0.107, 0.018, 0.018, 0.018, 0.018]; let bk = null;
+  const BKF = [[62, 1.1], [125, 1.2], [230, 1.5], [365, 1.7], [540, 1.9], [765, 2.2], [1040, 2.2], [1390, 2.4], [1850, 2.2], [2550, 1.8], [3600, 1.5], [5800, 1.1]], BK0 = [0.109, 0.023, 0.876, 3.233, 3.487, 11.859, 14.92, 0.238, 0.131, 0.05, 0.119, 0.089], BK1 = [0.135, 0.277, 1.278, 2.903, 3.329, 11.651, 1.634, 0.398, 0.038, 0.039, 0.029, 0.02]; let bk = null, ckA = null, ckB = null;
   const LGM = [1.0, 0.85, 1.0, 0.95, 0.9];
   let T = null, n = 4, nome = '';
   let tA, tB, tS, sil, sil2, modos, apitos, adm, valv, fan, tq, pinoB, bateB, dzB, dzN, hpD, escHP, escBP, admN, tiqB, sopB;
@@ -111,7 +111,7 @@ export function criaNucleo(sr) {
   let pf = [1, 1, 1, 1, 1, 1], qq = [1, 1, 1, 1, 1, 1], tec = [0, 0, 0, 0, 0, 0], vaz = [0, 0, 0, 0, 0, 0];
   const ini = new Float64Array(6), amp = new Float64Array(6), chama = new Float64Array(6), tiq = new Float64Array(12);
   // estado que muda a cada amostra vive num objeto só (variável solta de closure aloca memória a cada escrita)
-  const V = { tbW: 0.5, ronco: 0.5, maoL: 1, tbF: 0.5, fase: 0.5, rpm1: 0.5, rpm2: 0.5, tranco: 0.5, trMed: 0.5, lento: 0.5, galA: 0.5, correiaF: 0.5, corA: 0.5, corM: 0.5, mesh: 0.5, vf: 0.5, dcx: 0.5, dcy: 0.5, marrom: 0.5, pop: 0.5, popV: 0.5, popN: 0.5, esp: 0.5, espV: 0.5, popS: 0.5, espS: 0.5, gTroca: 0.5, dzE: 0.5, amG: 0.5, amAlvo: 0.5, amX: 0.5, lz: 0.5, lw: 0.5, l2: 0.5, l3: 0.5, lq: 0.5, pa: 0.5, pq: 0.5, pn: 0.5, pd: 0.5, pv: 0.5, pm: 0.5 }; for (const k in V) V[k] = 0; V.gTroca = 1;
+  const V = { tbW: 0.5, ronco: 0.5, maoL: 1, tbF: 0.5, fase: 0.5, rpm1: 0.5, rpm2: 0.5, tranco: 0.5, trMed: 0.5, lento: 0.5, galA: 0.5, correiaF: 0.5, corA: 0.5, corM: 0.5, mesh: 0.5, vf: 0.5, dcx: 0.5, dcy: 0.5, marrom: 0.5, pop: 0.5, popV: 0.5, popN: 0.5, esp: 0.5, espV: 0.5, popS: 0.5, espS: 0.5, gTroca: 0.5, dzE: 0.5, amG: 0.5, amAlvo: 0.5, amX: 0.5, lz: 0.5, lw: 0.5, l2: 0.5, l3: 0.5, lq: 0.5, pa: 0.5, pq: 0.5, pn: 0.5, pd: 0.5, pv: 0.5, pm: 0.5, ck: 0.5 }; for (const k in V) V[k] = 0; V.gTroca = 1;
   const tbB = BP(5200, 9), tbS = BP(1150, 0.9), grv = LP(210, 0.8), grvH = HP(230, 0.8), ven = LP(520, 0.6), ven2 = BP(1700, 0.6);
   const espB = BP(620, 1.1), espC = BP(1900, 0.9);
   let trocar = null;
@@ -129,7 +129,7 @@ export function criaNucleo(sr) {
     pinoB = [BP(T.pinoF[0], 30), BP(T.pinoF[1], 22)]; bateB = [BP(165, 5), BP(430, 7), BP(880, 9)];
     dzB = T.dz ? T.dz.slice(1).map((f, i) => BP(f, 4.5 + i)) : null; dzN = T.dz ? BP(T.dz[3] * 1.15, 1.1) : null; V.dzE = 0; hpD = T.dz ? HP(T.hp || 60, 0.7) : null;
     sopB = BP(1150, 0.9); escHP = HP(180); escBP = BP(1500, 0.7);
-    amEq = T.am ? T.am.eq.map(e => ({ b: BP(e[0], e[1]), g: e[2] })) : null; amLP = LP(480, 0.7); amHP = HP(70, 0.7); amAr = LP(9000, 0.7); V.amG = 0; V.amAlvo = 0; can = BP(4100, 6); can2 = BP(6800, 6); lmLP = LP(330, 0.8); meHP = HP(1230, 1.0); meLP = LP(2500, 0.8); tin = [[1390, 5], [1560, 6], [1770, 6], [2060, 6], [2360, 6], [630, 3.2]].map(m => BP(m[0], m[1])); V.lw = V.l2 = 0; bk = BKF.map(m => BP(m[0], m[1])); V.pa = V.pq = V.pn = V.pd = V.pv = V.pm = 0; V.lz = 0;
+    amEq = T.am ? T.am.eq.map(e => ({ b: BP(e[0], e[1]), g: e[2] })) : null; amLP = LP(480, 0.7); amHP = HP(70, 0.7); amAr = LP(9000, 0.7); V.amG = 0; V.amAlvo = 0; can = BP(4100, 6); can2 = BP(6800, 6); lmLP = LP(330, 0.8); meHP = HP(1230, 1.0); meLP = LP(3300, 0.8); tin = [[1390, 5], [1560, 6], [1770, 6], [2060, 6], [2360, 6], [630, 3.2]].map(m => BP(m[0], m[1])); V.lw = V.l2 = 0; bk = BKF.map(m => BP(m[0], m[1])); V.pa = V.pq = V.pn = V.pd = V.pv = V.pm = V.ck = 0; ckA = BP(3000, 0.9); ckB = BP(5600, 0.8); V.lz = 0;
     ini.fill(-9); amp.fill(0); chama.fill(0);
   }
   monta('boxer');
@@ -197,7 +197,7 @@ export function criaNucleo(sr) {
   }
 
   const kL = 1 - exp(-1 / (0.03 * sr)), kR = 1 - exp(-1 / (0.016 * sr)), kV = 1 - exp(-1 / (0.02 * sr));
-  const dPop = exp(-1 / (0.028 * sr)), dEsp = exp(-1 / (0.035 * sr)), dTr = exp(-1 / (0.09 * sr)), dNois = exp(-1 / (0.05 * sr)), dDz = exp(-1 / (0.0045 * sr)), kAm = 1 - exp(-1 / (0.004 * sr)), dLz = exp(-1 / (0.0042 * sr)), kLw = 1 - exp(-1 / (0.0005 * sr)), dPa = exp(-1 / (0.0011 * sr)), kPq = 1 - exp(-1 / (0.00012 * sr)), dPn = exp(-1 / (0.0035 * sr));
+  const dPop = exp(-1 / (0.028 * sr)), dEsp = exp(-1 / (0.035 * sr)), dTr = exp(-1 / (0.09 * sr)), dNois = exp(-1 / (0.05 * sr)), dDz = exp(-1 / (0.0045 * sr)), kAm = 1 - exp(-1 / (0.004 * sr)), dLz = exp(-1 / (0.0042 * sr)), kLw = 1 - exp(-1 / (0.0005 * sr)), dPa = exp(-1 / (0.0011 * sr)), kPq = 1 - exp(-1 / (0.00012 * sr)), dPn = exp(-1 / (0.0019 * sr)), dCk = exp(-1 / (0.0007 * sr));
 
   function bloco(L, R, N) {
     // cortes que mudam devagar: uma vez por bloco
@@ -241,7 +241,7 @@ export function criaNucleo(sr) {
           if (AM && T.am === AM) {
             V.amAlvo = ok ? qq[c] * (1 + AM.ir * (1.2 - alto) * (rnb() + 0.5 * V.lento)) : 0.16;
             if (ok && AM.lata) { const u = rnd(); V.lz += (0.30 + 0.6 * rnd() + (u < 0.22 ? 1.5 * rnd() + 0.5 : 0)) * qq[c]; V.lq = V.lz; if (rnd() < 0.35) { V.l2 = Math.floor((0.002 + 0.006 * rnd()) * sr); V.l3 = 0.3 + 0.7 * rnd(); } }
-            if (AM.lata) { const v = T.via[c]; V.pv = (ok ? qq[c] : 0.12) * T.gan[c] * (v ? 1 - AM.alt : 1 + AM.alt) * (1 + (0.10 + 0.16 * (1 - alto)) * rnb()); V.pd = Math.floor(sr * ((v ? 0.0011 : 0.0001) + 0.00018 * rnd())) + 1; }
+            if (AM.lata) { const v = T.via[c]; V.pv = (ok ? qq[c] : 0.12) * T.gan[c] * (v ? 1 - AM.alt : 1 + AM.alt) * (1 + (0.17 + 0.14 * (1 - alto)) * rnb()); V.pd = Math.floor(sr * ((v ? 0.0011 : 0.0001) + 0.00040 * rnd())) + 1; }
             if (ok) { const h = bat[batI = (batI + 1) & 3]; h.o = Math.floor(rnd() * G.ht.n) * G.ht.N; h.t = 0; h.v = (0.55 + 0.35 * rnd()) * 24000 / sr; h.g = AM.bt * qq[c] * (0.6 + 0.6 * rnd()) * (1 - 0.45 * alto) * (1 + 0.9 * s.pino) * (1 - 0.45 * s.atraso) * (1 - 0.3 * s.turbo); }
           }
         }
@@ -292,15 +292,15 @@ export function criaNucleo(sr) {
           if (AM.lata) {
             // chapa e tampas batendo: parede de 1,3 a 2,4 kHz em pancadas secas, vale em 1 kHz e grave lá atrás
             if (V.l2 > 0 && --V.l2 < 1) V.lz += V.l3; V.lz *= dLz; V.lw += (V.lz - V.lw) * kLw;
-            const c = s.carga, sr1 = bruto * (V.lw * 1.5 + 0.10 + 0.05 * c) + q * (0.10 + 0.10 * c) * (0.5 + V.lw);
+            const c = s.carga, sr1 = bruto * (V.lw * 1.3 + 0.02 + V.pm * 0.45) + q * (0.10 + 0.10 * c) * (0.5 + V.lw);
             let m = 0; for (let k = 0; k < 5; k++) m += tin[k].p(sr1) * LGM[k]; const hi = can.p(sr1) * 0.30 + can2.p(sr1) * 0.42;
             m = meLP.p(meHP.p(Math.tanh(m * 0.8) * 1.15)); const d = tin[5].p(e);
             // a explosão: frente seca, corpo que ressoa e ar rasgando atrás dela
-            if (V.pd > 0 && --V.pd < 1) { V.pa += V.pv; V.pn += V.pv; }
-            V.pa *= dPa; V.pq += (V.pa - V.pq) * kPq; V.pn *= dPn; V.pm += (V.pn - V.pm) * kPq;
+            if (V.pd > 0 && --V.pd < 1) { V.pa += V.pv; V.pn += V.pv; V.ck += V.pv * (0.55 + 0.9 * rnd()); }
+            V.pa *= dPa; V.pq += (V.pa - V.pq) * kPq; V.pn *= dPn; V.pm += (V.pn - V.pm) * kPq; const cq = (bruto + 0.7) * V.ck; V.ck *= dCk; const ck = ckA.p(cq) * 1.0 + ckB.p(cq) * 0.9;
             const fo = V.pq * (1.6 + 1.6 * c) + bruto * V.pm * (0.6 + 0.5 * c), bx = Math.tanh(fo * (0.9 + 0.9 * c)); let bo = 0; for (let k = 0; k < 12; k++) bo += bk[k].p(bx) * (BK0[k] + (BK1[k] - BK0[k]) * c);
-            bo = Math.tanh(bo * 0.8) * 1.25;
-            e = lmLP.p(e) * 0.10 + d * 0.06 + bo * 2.4 + m * (3.2 + -1.9 * c) + hi * (0.12 + 0.88 * alto * alto) * 1.6;
+            bo = bo / (1 + 0.28 * abs(bo));
+            e = lmLP.p(e) * 0.10 + d * 0.06 + bo * 2.2 + m * (2.8 + -1.7 * c) + hi * (0.12 + 0.88 * alto * alto) * 1.6 + ck * (5.0 + 5.5 * c);
           }
           e += s.furo * escBP.p(e) * 1.6;
           e = amAr.p(e) * (1 - 0.18 * s.atraso);
@@ -382,7 +382,7 @@ export function criaNucleo(sr) {
       const a0 = sD[0][sI[0]], a1 = sD[1][sI[1]], a2 = sD[2][sI[2]], a3 = sD[3][sI[3]];
       const hs = (a0 + a1 + a2 + a3) * 0.5;
       for (let k = 0; k < 4; k++) { const v = k === 0 ? a0 : k === 1 ? a1 : k === 2 ? a2 : a3; const fb = v - hs; sZ[k] += (fb - sZ[k]) * 0.42; sD[k][sI[k]] = x + sZ[k] * 0.70 + 1e-18; if (++sI[k] >= sD[k].length) sI[k] = 0; }
-      rl = (a0 + a2) * 0.085 * s.sala; rrr = (a1 + a3) * 0.085 * s.sala;
+      const ec = 0.085 * s.sala * (T.am && T.am.lata ? 0.4 : 1); rl = (a0 + a2) * ec; rrr = (a1 + a3) * ec; // o FNM fica mais perto do ouvido, com menos eco
       L[i] = 0.94 * Math.tanh(x + rl); R[i] = 0.94 * Math.tanh(x + rrr);
     }
   }
