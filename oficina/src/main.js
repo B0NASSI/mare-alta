@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {buildCar,CAR_INFO} from './cars.js';
 import {buildEngine,PECA_INFO} from './engines.js';
-import {Motor,Som,DADOS} from './motor.js';import GRAVA from './diesel.bin';Som.banco=GRAVA;Som.jeito=()=>S&&S.rf||0;
+import {Motor,Som,DADOS} from './motor.js';import GRAVA from './diesel.bin';Som.banco=GRAVA;
 import {TRANS,GIRO,DIESEL,TURBO,V24,serve,MOTOR_DE,NCIL,ORDEM,REG,reg,INJ,NOME,VARIANTE,VALOR,PRECO,FALHAS,CODIGO,CLIENTES,ANUNCIO,base} from './dados.js';
 import {criaMec,fl,ch,val,nomeX,notaCh,sorteia,pressao,batida,cooler,seco,pistaMec,INT} from './mecanica.js';
 import {real,rl,defModo,estR,impedeR,pistaR,rodou,DENT,ATROPELA,quebraDent} from './real.js';
@@ -257,7 +257,7 @@ const MEC=criaMec({ef,diz,folha,topo,ev,din,dois,cena,ghost,V,fator,nomeEst,vai,
  get C(){return C},get S(){return S},get car(){return car}});
 /* ---------- modo Realista ---------- */
 const RE=criaReal({ef,diz,folha,topo,ev,din,dois,cena,V,est,reg,vai,fator,casa:()=>casa(),aba:()=>motorAba(),guarda:()=>guarda(),chassi:()=>MEC.chassi(),atual(){if(eng&&C)eng.est=est(C)},sombra(){sol.shadow.needsUpdate=true},sombraCarro(v){somb.visible=!!v;sol.shadow.needsUpdate=true},vistaL:y=>vistaCarro(y),
- som:()=>som,modo(m){saiMotor();desligaMotor();mode=m},motor(a,id){motorTela();if(a!='pecas'){aba=a;motorAba()}else if(id)peca(id)},prende(){prende();trava=performance.now()+380},hold(o){seg=o;segura()},seg(o){seg=o},painel(h){painel(h);vista='real'},painelR(h){painel(h);vista='real'},semPainel(){vista=null;$('pn').innerHTML=''},aperta2:(n,t,ok)=>MEC.X.aperta2(n,t,ok),get C(){return C},get S(){return S},get car(){return car},get eng(){return eng}});
+ modo(m){saiMotor();desligaMotor();mode=m},motor(a,id){motorTela();if(a!='pecas'){aba=a;motorAba()}else if(id)peca(id)},prende(){prende();trava=performance.now()+380},hold(o){seg=o;segura()},seg(o){seg=o},painel(h){painel(h);vista='real'},painelR(h){painel(h);vista='real'},semPainel(){vista=null;$('pn').innerHTML=''},aperta2:(n,t,ok)=>MEC.X.aperta2(n,t,ok),get C(){return C},get S(){return S},get car(){return car},get eng(){return eng}});
 /* ---------- pista ---------- */
 const TU=criaTuning({cena,$,folha,ev,topo,diz,ef,din,nb,guarda,falta,seco:c=>impedeR(c)||seco(c),est,fator,notaLata,notaMotor,aperta,casa:()=>{TU.para();TU.sai();casa()},modo(m){if(mode=='motor')saiMotor();mode=m;TU.sai()},vista:vistaCarro,troca(c){guarda();S.ativo=S.carros.indexOf(c);poe(c)},sombra(){sol.shadow.needsUpdate=true},nomeMod:m=>CAR_INFO[m].nome,corrida:r=>pistaTela(r),get C(){return C},get S(){return S},get eng(){return eng},get car(){return car},get mat(){return mat}});
 const usoR=(km,fre,emb,des=0)=>{const c=C;if(!c||!real(c))return;const q=rodou(c,km);if(c.dono=='meu'){c.p.embreagem=Math.max(.05,(c.p.embreagem??1)-emb/2.6e6);c.ch.pastilha=Math.max(.05,c.ch.pastilha-fre/16000);c.ch.disco=Math.max(.1,c.ch.disco-fre/60000);c.ch.lona=Math.max(.05,c.ch.lona-fre/34000);rl(c).sus.pneu=Math.max(.05,rl(c).sus.pneu-des/3500)}eng.est=est(c);if(q=='dent'){ef('espana');eng.desliga();eng.quebrou=1;diz(`A correia dentada arrebentou.${ATROPELA(c.t)?' Entortou válvula.':''} Volte de guincho.`,7)}guarda()};

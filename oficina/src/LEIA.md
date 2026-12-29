@@ -11,9 +11,9 @@ Fonte da Mecânica Real. Para gerar `../jogo.js`:
 - Diesel: `sc111`, `sc113`, `fnm`, `om352`, `mwm4` e `mwm3` (Scania L 111 e T 113 H, FNM D-11000, Mercedes 1113, F-4000 e Valmet 65). `DIESEL(t)`, `TURBO(t)` e `V24(t)` em dados.js separam o que muda: sem vela nem platinado, bomba injetora, canos, bicos, ar na linha (`c.ar`) e sangria. Desenhos em pesados1.js, pesados2.js e diesel3d.js.
 - Roda com tamanho próprio guarda o raio em `userData.R`.
 - Relação final (`tn.rel`, `REL`, `relacao`) e `ganho()` em tuning.js: a embreagem e a relação automática acompanham a potência da preparação. `gira` e `saida` em pista.js: inércia do motor pesado e marcha de saída do caminhão.
-- Ronco do FNM: todo calculado em motor.js (`BKF`, `LTF`, `JEITO`), sem gravação. Escolha em Configurações (`S.rf`).
+- Ronco do FNM: todo calculado em motor.js (`BKF`, `LTF`), sem gravação.
 - `scanias.js`: Scania P93 com caçamba e cavalo 4x2 (motor `p93`, derivado do `sc113`).
-- `diesel.bin`: ciclos de motor diesel de seis cilindros gravados de verdade (mu-law 8 bits, 24 kHz), usados por `fnm`, `sc111` e `sc113`. `CAB` em motor.js diz onde fica cada trecho e `am` em `TIPOS` diz como cada motor mistura. A fase do virabrequim escolhe a posição na gravação.
+- `diesel.bin`: ciclos de motor diesel de seis cilindros gravados de verdade (mu-law 8 bits, 24 kHz), usados por `sc111` e `sc113`. `CAB` em motor.js diz onde fica cada trecho e `am` em `TIPOS` diz como cada motor mistura. A fase do virabrequim escolhe a posição na gravação.
 
 ## Créditos das gravações
 
