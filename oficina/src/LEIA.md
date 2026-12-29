@@ -13,6 +13,7 @@ Fonte da Mecânica Real. Para gerar `../jogo.js`:
 - Relação final (`tn.rel`, `REL`, `relacao`) e `ganho()` em tuning.js: a embreagem e a relação automática acompanham a potência da preparação. `gira` e `saida` em pista.js: inércia do motor pesado e marcha de saída do caminhão.
 - Ronco do FNM: base do `sc113` (gravação) com pancada (`BKF`) e lata que ressoa (`LTF`) calculadas por cima.
 - `scanias.js`: Scania P93 com caçamba e cavalo 4x2 (motor `p93`, derivado do `sc113`).
+- `flutter.bin`: gravação do turbo flutter enviada pelo dono do jogo (PCM 16 bits, 32 kHz, mono).
 - `diesel.bin`: ciclos de motor diesel de seis cilindros gravados de verdade (mu-law 8 bits, 24 kHz), usados por `fnm`, `sc111` e `sc113`. `CAB` em motor.js diz onde fica cada trecho e `am` em `TIPOS` diz como cada motor mistura. A fase do virabrequim escolhe a posição na gravação.
 
 ## Créditos das gravações

@@ -91,6 +91,8 @@ export function criaNucleo(sr) {
   // gravações reais de diesel, já fatiadas em ciclos do motor: a posição do virabrequim escolhe o ponto do som
   const CAB = {"gA": [0, 20, 4652, 6.2904], "gB": [93040, 46, 1988, 5.6153], "e3": [184488, 19, 3600, 4.8688], "ht": [252888, 32, 700, 5.2122]};
   let G = null;
+  let FL = null; const fls = [];
+  function som2(u8) { const n = u8.length >> 1; FL = new Float32Array(n + 1); for (let i = 0; i < n; i++) { const v = u8[2 * i] | u8[2 * i + 1] << 8; FL[i] = (v > 32767 ? v - 65536 : v) / 32768; } }
   function banco(u8) {
     const mu = new Float32Array(256); for (let i = 0; i < 256; i++) { const v = (i > 127 ? i - 256 : i) / 127; mu[i] = (v < 0 ? -1 : 1) * (Math.pow(256, abs(v)) - 1) / 255; }
     const g = {}; for (const k in CAB) { const c = CAB[k], N = c[1] * c[2], d = new Float32Array(N + 1); for (let i = 0; i < N; i++) d[i] = mu[u8[c[0] + i]] * c[3]; g[k] = { d, n: c[1], N: c[2] }; } G = g;
@@ -138,7 +140,7 @@ export function criaNucleo(sr) {
   monta('boxer');
 
   // ---- efeitos: listas de grãos [tipo, início s, duração s, ganho, f0, f1, Q/harmônicos, ataque s, sustentado]
-  const graos = [];
+  const graos = [], dF1 = exp(-1 / (0.015 * sr)), dF2 = exp(-1 / (0.10 * sr)), FLG = 1.05;
   function grao(tipo, t0, dur, g, f0, f1, q, atk, sus) {
     if (graos.length > 90) graos.shift();
     graos.push({ tipo, t: -t0, dur, g, f0, f1: f1 || f0, q: q || 1, atk: atk || 0.0012, sus: sus || 0, ph: 0, b: tipo === 'r' ? BP(f0, q || 1) : null, k: 0 });
@@ -168,7 +170,8 @@ export function criaNucleo(sr) {
     lata() { for (let i = 0; i < 6; i++) { grao('t', i * 0.075 + rnd() * 0.02, 0.05, 0.16, 2600 + rnd() * 500); grao('r', i * 0.075, 0.02, 0.2, 1900, 0, 3); } },
     alivio(o) { const g = o.g || 0.6; const d = 0.22 + 0.28 * g; grao('r', 0, d, 0.95 * g, 6200, 2300, 0.9, 0.006, 1); grao('r', 0, d * 0.8, 0.55 * g, 2900, 1100, 1.3, 0.006, 1); grao('r', 0, 0.03, 0.5 * g, 900, 500, 1.2, 0.002); grao('t', 0.01, d * 0.7, 0.05 * g, 3600, 1500, 1, 0.02, 1); },
     // turbo sem válvula de alívio: a pressão volta em golpes pelo compressor, "stu-tu-tu-tu"
-    flutter(o) { const g = min(1.2, (o.g || 0.6) * 1.35), n = Math.round(6 + 5 * g); let t = 0, d = 0.052; for (let i = 0; i < n; i++) { const a = g * (i ? 1 : 0.7) * Math.pow(0.87, i), f = 1750 - 75 * i + rnd() * 110; grao('r', t, 0.042, 3.4 * a, f, f * 0.42, 1.7, 0.005); grao('r', t, 0.018, 1.5 * a, 3900, 2600, 1.1, 0.002); grao('t', t, 0.040, 0.85 * a, 760 - 26 * i, 330 - 10 * i, 1, 0.004); t += d; d *= 1.07; } grao('r', 0, t + 0.05, 0.16 * g, 2600, 1100, 1.2, 0.02, 1); },
+// gravação do flutter: pressão alta toca desde o começo; pressão baixa entra no terceiro sopro, mais fraca
+    flutter(o) { if (!FL) return; const g = Math.max(0.25, min(1, (o.g || 0.6) * 1.3)); for (const f of fls) f.fim = 1; fls.push({ t: g < 0.5 ? 0.229 * 32000 : 0, n: 0, v: (0.5 + 0.5 * g) * (g < 0.5 ? 1.3 : 1), r: 32000 / sr * (o.d ? 0.88 : 1) * (0.97 + 0.06 * rnd()), e: 0, fim: 0 }); if (fls.length > 3) fls.shift(); },
     pneu(o) { const d = o.dur || 0.22; grao('b', 0, d, 0.05, 780 + rnd() * 120, 700, 1, 0.03, 1); grao('r', 0, d, 0.20, 1500, 1300, 3, 0.03, 1); },
     semaforo(o) { grao('m', 0, o.v ? 0.5 : 0.16, 0.24, o.v ? 1046 : 523, 0, 1, 0.004); },
     // câmbio e suspensão
@@ -381,6 +384,11 @@ export function criaNucleo(sr) {
       // -- corta contínua, volume, sala e limitador suave
       V.dcy = x - V.dcx + (1 - 280 / sr) * V.dcy; V.dcx = x; x = suj.p(V.dcy) * 0.35 + V.dcy * 0.65;
       x *= s.vol * 0.62;
+      for (let k = fls.length - 1; k >= 0; k--) { // toca limpo, por fora dos filtros; se o pé volta ao acelerador, some rápido
+        const f = fls[k], a = Math.floor(f.t), w = f.t - a; if (a >= FL.length - 1 || (f.n > 200 && f.e < 1e-4)) { fls.splice(k, 1); continue; }
+        if (f.fim || (alvo.acel > 0.3 && f.n > 0.22 * sr)) f.e *= f.fim ? dF1 : dF2; else f.e += (1 - f.e) * 0.01;
+        x += (FL[a] + (FL[a + 1] - FL[a]) * w) * f.e * f.v * s.vol * FLG; f.t += f.r; f.n++;
+      }
       let rl = 0, rrr = 0;
       const a0 = sD[0][sI[0]], a1 = sD[1][sI[1]], a2 = sD[2][sI[2]], a3 = sD[3][sI[3]];
       const hs = (a0 + a1 + a2 + a3) * 0.5;
@@ -389,11 +397,11 @@ export function criaNucleo(sr) {
       L[i] = 0.94 * Math.tanh(x + rl); R[i] = 0.94 * Math.tanh(x + rrr);
     }
   }
-  return { param, aciona, bloco, banco, get rpm() { return V.rpm2; }, get ocioso() { return V.rpm2 < 3 && !graos.length; } };
+  return { param, aciona, bloco, banco, som2, get rpm() { return V.rpm2; }, get ocioso() { return V.rpm2 < 3 && !graos.length && !fls.length; } };
 }
 
 const FONTE = () => 'const criaNucleo=' + criaNucleo.toString() + `;
-registerProcessor('oficina-motor',class extends AudioWorkletProcessor{constructor(){super();this.n=criaNucleo(sampleRate);this.port.onmessage=e=>{const d=e.data;if(d.b)this.n.banco(d.b);if(d.p)this.n.param(d.p);if(d.e)for(const x of d.e)this.n.aciona(x);};}
+registerProcessor('oficina-motor',class extends AudioWorkletProcessor{constructor(){super();this.n=criaNucleo(sampleRate);this.port.onmessage=e=>{const d=e.data;if(d.b)this.n.banco(d.b);if(d.f)this.n.som2(d.f);if(d.p)this.n.param(d.p);if(d.e)for(const x of d.e)this.n.aciona(x);};}
 process(i,o){const s=o[0];if(s&&s[0])this.n.bloco(s[0],s[1]||s[0],s[0].length);return true;}});`;
 
 /* ===================== DADOS ===================== */
@@ -761,7 +769,7 @@ export class Som {
         if (this.ctx !== ctx) { URL.revokeObjectURL(u); return false; }
         const no = new AudioWorkletNode(ctx, 'oficina-motor', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
         no.onprocessorerror = () => { try { no.disconnect(); } catch (e) { /* já solto */ } this._reserva(ctx); };
-        this._manda = m => no.port.postMessage(m); if (Som.banco) no.port.postMessage({ b: Som.banco }); no.connect(ctx.destination); this.no = no; this.modo = 'worklet';
+        this._manda = m => no.port.postMessage(m); if (Som.banco) no.port.postMessage({ b: Som.banco, f: Som.flut }); no.connect(ctx.destination); this.no = no; this.modo = 'worklet';
       } catch (e) { this._reserva(ctx); }
       if (u) URL.revokeObjectURL(u);
     } else this._reserva(ctx);
@@ -769,7 +777,7 @@ export class Som {
   }
   _reserva(ctx) {
     if (this.ctx !== ctx) return;
-    const nu = criaNucleo(ctx.sampleRate), no = ctx.createScriptProcessor(2048, 0, 2); if (Som.banco) nu.banco(Som.banco);
+    const nu = criaNucleo(ctx.sampleRate), no = ctx.createScriptProcessor(2048, 0, 2); if (Som.banco) { nu.banco(Som.banco); if (Som.flut) nu.som2(Som.flut); }
     no.onaudioprocess = ev => { const o = ev.outputBuffer, L = o.getChannelData(0), R = o.getChannelData(1); nu.bloco(L, R, L.length); };
     this._manda = m => { if (m.p) nu.param(m.p); if (m.e) m.e.forEach(nu.aciona); };
     no.connect(ctx.destination); this.no = no; this.modo = 'reserva'; this._par({ vol: this._mudo ? 0 : 1, sala: this._sala });
@@ -782,7 +790,7 @@ export class Som {
     const e = []; if (this._m !== m) { this._m = m; this._c = { l: m.nAli || 0, p: m.nPop, s: m.nEsp, c: m.nClac, a: m.arranque }; }
     const c = this._c;
     if (m.nPop !== c.p) e.push({ t: 'pop', g: m.gPop }); if (m.nEsp !== c.s) e.push({ t: 'espirro', g: 1 }); if (m.nClac !== c.c || (m.arranque && !c.a && m.est.bateria > 0.06)) e.push({ t: 'ef', nome: 'clac' });
-    if ((m.nAli || 0) !== c.l) e.push({ t: 'ef', nome: m.P && m.P.flut || m.die ? 'flutter' : 'alivio', o: { g: m.gAli } }); c.l = m.nAli || 0;
+    if ((m.nAli || 0) !== c.l) e.push({ t: 'ef', nome: m.P && m.P.flut || m.die ? 'flutter' : 'alivio', o: { g: m.gAli, d: m.die ? 1 : 0 } }); c.l = m.nAli || 0;
     c.p = m.nPop; c.s = m.nEsp; c.c = m.nClac; c.a = m.arranque;
     this._manda(e.length ? { p: m.audio(), e } : { p: m.audio() });
   }
