@@ -503,6 +503,8 @@ Object.assign(DADOS, {
 
 // FNM dos anos 70: mesmo bloco de 11 litros, mais forte
 for (const [k, n, q, cv] of [['fnm180', 'Seis em linha 11.0 FNM 180', 1.2, 180], ['fnm210', 'Seis em linha 11.0 FNM 210', 1.433, 215]]) { const F = DADOS.fnm; DADOS[k] = { ...F, base: 'fnm', nome: n, torque: F.torque.map(([r, t]) => [r, t > 0 ? t * q : t]), potMax: { ...F.potMax, cv }, torqueMax: { ...F.torqueMax, kgfm: Math.round(F.torqueMax.kgfm * q) } }; }
+// Scania P 93 H 250: nove litros nominais (8,5 L) com turbo e intercooler
+{ const S = DADOS.sc113; DADOS.p93 = { ...S, base: 'sc113', nome: 'Seis em linha 8.5 turbo e intercooler', cilindrada: 8480, inercia: 2.5, freio: 125, atrito: [75, 0.037], torque: [[0, 430], [400, 540], [520, 620], [700, 790], [900, 950], [1100, 1040], [1200, 1050], [1400, 1040], [1600, 1000], [1800, 945], [2000, 878], [2200, 790], [2500, 620]], potMax: { cv: 250, rpm: 2000, norma: 'DIN' }, torqueMax: { kgfm: 107, rpm: 1200 }, turbo: { bar: 1.1, ini: 750, cheio: 1250 } }; }
 /* ===================== FÍSICA ===================== */
 const lim = (x, a, b) => x < a ? a : x > b ? b : x;
 const deg = (a, b, x) => { x = lim((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
