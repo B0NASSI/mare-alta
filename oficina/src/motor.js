@@ -599,7 +599,7 @@ export class Motor {
     }
     const quente = Math.max(0, this.temp - (D.temp.alerta - 3)) / 25;
     d.pino = lim(((Math.max(0, a - 2.5) / 10) + pob * 0.45 + quente * 0.6) * deg(0.42, 0.85, load) * (inj ? 0.7 : 1) * deg(5200, 3600, r), 0, 1);
-    let gp = 1; if (this.P) { const P = this.P, cg = deg(0.45, 0.9, load); gp = 1 - (1 - P.fp) * cg; d.pino = Math.max(d.pino, P.kn * cg * deg(1300, 2600, r) * (P.bar ? 0.35 + 0.65 * lim((this.bo || 0) / P.bar, 0, 1) : 1)); }
+    let gp = 1; if (this.P) { const P = this.P, cg = deg(0.45, 0.9, load); gp = 1 - (1 - (P.fpr ? curva(P.fpr, r) : P.fp)) * cg; d.pino = Math.max(d.pino, (P.knr ? curva(P.knr, r) : P.kn) * cg * deg(1300, 2600, r) * (P.bar ? 0.35 + 0.65 * lim((this.bo || 0) / P.bar, 0, 1) : 1)); }
     d.mix = mix; d.ig = gp * ig * (1 - 0.35 * lim(quente - 0.3, 0, 1)) * (1 - 0.06 * d.pino) * (0.965 + 0.035 * lim(e.escape * 1.4, 0, 1)); d.en = en; d.ric = ric; d.pob = pob; d.molh = molh;
   }
   _tf(r) { const D = this.D; return (D.atrito[0] + D.atrito[1] * r) * (1 + 0.35 * deg(70, 10, this.temp)) * (1 + 0.14 * this.est.bateMotor); }

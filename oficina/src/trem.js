@@ -15,19 +15,20 @@ export function criaTrem(q){const k=q.k,D=q.dados,T0=D.torqueMax.kgfm*9.81*(k.tq
   passo(h,v,ped,fre,emb){const e=q.eng,on=e.ligado&&e.rpm>120;if(t.troca>0){t.troca-=h;ped=0}let em=emb;if(t.auto){em=t.troca>0?1:0}t.emb=em;const tr=t.mar?k.g[t.mar-1]*k.f:0,wt=v/k.r*W*tr;t.wt=wt;let F=0;
    /* no fim da vida ainda passa metade da força: patina no pé embaixo, mas o carro anda */const cap0=T0*(.5+1.6*Math.pow(cl(q.mc.emb*1.05,0,1),1.5));let en=cl((.82-em)/.62,0,1);en=en*en*(3-2*en);
    if(t.auto&&t.mar&&on){/* o pé automático solta conforme o giro */const m=cl((e.rpm-le()*.85)/(le()*1.1),0,1);en=wt>le()*1.1?1:ped>.05?m*.62:wt>le()*.8?1:0}
-   const cap=cap0*en;t.en=en;
+   /* embreagem original não segura motor preparado; câmbio quebrado só passa pouca força */const cp1=k.ec?Math.min(cap0,k.t0*LQ*k.ec*(.45+.55*cl(q.mc.emb*1.6,0,1))):cap0,cap=(k.cxq&&k.cxq()?Math.min(cp1,k.t0*LQ*.75):cp1)*en;t.en=en;t.fraca=cp1<cap0*.98&&!(k.cxq&&k.cxq());
    if(!t.mar||en<.01||!on){/* motor solto */t.preso=0;t.Tc=0;e.rpmImposta=null;e.engrenado=0;e.carga=0;t.wE=e.rpm;t.slip=0;e.acel=ped;
      if(!on&&t.mar&&en>.3&&v>.3){F-=Math.sign(v)*T0*.35*tr/k.r*en*.5;if(v>3&&e.chave&&wt>350&&!t.tranco){/* pega no tranco */t.tranco=1;e.partida(true);t.soltaP=.7}}
      if(t.soltaP>0&&(t.soltaP-=h)<=0){e.partida(false);t.tranco=0}}
    else{let r=t.wE||e.rpm,x=ped;let T=e.torqueEm(Math.max(r,250),x)*LQ;if(x<.05&&r<le())T+=T0*.42*cl((le()-r)/le(),0,.7);if(r>lim+150)T=Math.min(T,-T0*.2);if(r<420&&!t.auto)T*=.4;
     const dw=r-wt;/* pé automático: se patina em movimento, alivia em vez de deixar o motor gritar */if(t.auto&&dw>900&&v>1.5&&T>cap)T=cap-(dw>1800?T0*.12:0);if(t.preso&&Math.abs(T)<cap&&Math.abs(dw)<60){t.wE=wt;t.Tc=T;F=T*tr*.9/k.r;t.slip=0}
-    else{t.preso=0;const Tc=Math.sign(dw||1)*cap;t.Tc=Tc;const r1=r+(T-Tc)/I*W*h;if((r1-wt)*dw<=0){t.preso=1;t.wE=wt}else t.wE=Math.max(0,r1);t.slip=Math.abs(dw);F=Tc*tr*.9/k.r;const E=Math.abs(Tc*dw/W)*h;t.gastoE+=t.auto?E*.35:E;t.cheiro=Math.min(4,t.cheiro+E/60000)}
+    else{/* soltou agora por força demais: puxa no sentido do motor, senão a embreagem freava o carro */const abre=t.preso&&Math.abs(dw)<60&&Math.abs(T)>=cap;t.preso=0;const Tc=Math.sign(abre?T:dw||1)*cap;t.Tc=Tc;const r1=r+(T-Tc)/I*W*h;if(!abre&&(r1-wt)*dw<=0){t.preso=1;t.wE=wt}else t.wE=Math.max(0,r1);t.slip=Math.abs(dw);F=Tc*tr*.9/k.r;const E=Math.abs(Tc*dw/W)*h;t.gastoE+=t.auto?E*.35:E;t.cheiro=Math.min(4,t.cheiro+E/60000)}
     if(t.auto&&t.wE<le()*.72&&wt<le())t.wE=le()*.72;
     e.rpmImposta=Math.max(0,t.wE);e.engrenado=1;e.acel=x;e.carga=x?cl(Math.abs(F)/(dz?k.m*2.6:3500)+.3,0,1):.1;t.giroMax=t.wE;
     if(t.wE<le()*.42&&!t.auto){e.desliga();e.rpmImposta=null;t.wE=0;t.morto=1;q.ef('pancada',{g:.8});q.morreu&&q.morreu()}
     /* garfo gasto: a marcha escapa */
     if(RX.escapa>.3&&ped>.6&&t.mar>1&&R()<h*RX.escapa*.35){t.mar=0;q.ef('pancada',{g:.5});q.diz('A marcha escapou sozinha.',3)}}
-   t.cheiro=Math.max(0,t.cheiro-h*.12);if(t.cheiro>2.4&&!t.avC){t.avC=1;q.diz(q.mc.emb<.7?'Embreagem gasta, patinando. Troque em Motor, Peças, Embreagem.':'Cheiro de queimado: a embreagem está patinando.',5)}
+   if(k.esf&&t.mar&&ped>.5)k.esf(h,Math.abs(t.Tc||0)/LQ/k.t0,q.diz);
+   t.cheiro=Math.max(0,t.cheiro-h*.12);if(t.cheiro>2.4&&!t.avC){t.avC=1;q.diz(t.fraca&&q.mc.emb>.4?'A embreagem não segura essa força toda e está patinando. Instale uma reforçada em Tuning, Câmbio.':q.mc.emb<.7?'Embreagem gasta, patinando. Troque em Motor, Peças, Embreagem.':'Cheiro de queimado: a embreagem está patinando.',5)}
    /* aderência: pneu frio escorrega, quente gruda, fervendo solta */
    const mu=.86*(q.grip||1)*RX.pneu*muT(t.Tp);t.mu=mu;const ad=k.m*9.81*(q.c.t=='boxer'?.62:q.c.mod=='valmet'?.66:dia?.54:.5)*mu;const lat=t.lat||0,lv=Math.sqrt(Math.max(.08,1-lat*lat));t.pat=0;if(Math.abs(F)>ad*lv){t.pat=1;const ex=Math.abs(F)-ad*lv;F=Math.sign(F)*ad*lv*.93;t.Tp+=ex*h*.0042*(dz?1200/k.m:1)}
    t.Tp+=(Math.abs(F)*v*1.1e-6+fre*v*.10+lat*lat*v*.13)*h*2.2-(t.Tp-26)*h*(.012+v*.0009);t.Tp=cl(t.Tp,20,150);
