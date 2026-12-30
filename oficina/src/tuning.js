@@ -52,6 +52,12 @@ const PT = {
     p: 1500,
     so: 'diesel',
   },
+  pente: {
+    n: 'Pente na turbina',
+    d: 'Chapa soldada no escape, logo depois da turbina. Quando tira o pé, ela assobia alto e o som vai descendo. Prende um pouco o escape: perde 2% de força em alta.',
+    p: 280,
+    so: 'diesel',
+  },
   pneu: { n: 'Pneu esportivo', d: 'Agarra 15% mais na largada.', p: 1200, g: 'pne' },
   slick: { n: 'Pneu de arrancada', d: 'Agarra 40% mais. Só para prova.', p: 2600, g: 'pne' },
   cambio: { n: 'Diferencial curto', d: 'Sai mais forte e perde velocidade final.', p: 1400 },
@@ -61,7 +67,7 @@ const PT = {
   bloq: { n: 'Bloqueio de diferencial', d: 'As duas rodas puxam juntas: 12% mais tração na largada e na saída de curva.', p: 1900 },
   alivio: { n: 'Alívio de peso', d: 'Bancos leves e nada sobrando: 8% mais leve.', p: 650 },
 };
-const cabeD = (k, t) => ['escape', 'direto', 'bomba', 'cambio', 'emb1', 'emb2', 'cambioR'].includes(k) || (k == 'turbo1' && !TURBO(t));
+const cabeD = (k, t) => ['escape', 'direto', 'bomba', 'pente', 'cambio', 'emb1', 'emb2', 'cambioR'].includes(k) || (k == 'turbo1' && !TURBO(t));
 const temT = T => !!(T && (T.i.turbo1 || T.i.turbo2 || T.i.turbom));
 const cabe = (k, t) => (DIESEL(t) ? cabeD(k, t) : PT[k].so != 'diesel' && (!PT[k].so || INJ(t)));
 const nomeT = (k, t) => (DIESEL(t) && k == 'turbo1' ? 'Kit turbo diesel' : typeof PT[k].n == 'string' ? PT[k].n : PT[k].n[t]);
@@ -122,16 +128,16 @@ const otimo = (c, b) => {
   return pede(c, temT(T) ? (b ?? T.bar) : 0);
 };
 // carro sai com flutter; caminhao e trator, so se a pessoa escolher
-const comFlut = c => (c.tn.flut !== 0 ? 1 : 0),
-  semFlut = c => ('Espirro (tchiii)'),
-  somT = (c, n) => (n ? 'flutter' : 'alivio');
+const comFlut = c => ((DIESEL(c.t) ? c.tn.flut === 1 : c.tn.flut !== 0) ? 1 : 0),
+  semFlut = c => (DIESEL(c.t) ? 'Normal' : 'Espirro (tchiii)'),
+  somT = (c, n) => (n ? 'flutter' : DIESEL(c.t) ? 'sopro' : 'alivio');
 function prepDe(c) {
   const T = c.tn;
   if (!T) return null;
   const i = T.i,
     B = DADOS[VARIANTE[c.mod]],
     on = k => !!i[k];
-  if (!Object.keys(i).some(k => i[k] && !['pneu', 'slick', 'cambio', 'alivio', 'emb1', 'emb2', 'cambioR', 'bloq', 'prisio', 'intercooler', 'bicos', 'bicos2', 'bombac'].includes(k)) && !T.mist && !T.pont) return null;
+  if (!Object.keys(i).some(k => i[k] && !['pneu', 'slick', 'cambio', 'alivio', 'emb1', 'emb2', 'cambioR', 'bloq', 'prisio', 'intercooler', 'bicos', 'bicos2', 'bombac'].includes(k)) && !T.mist && !T.pont && !(TURBO(c.t) && T.flut === 1)) return null;
   const E = turboDe(c),
     tb = E ? E.k : '',
     bar = E ? Math.min(T.bar, E.bar) : 0,
@@ -825,6 +831,7 @@ const AREA = {
   turbo: [
     ['Turbina', ['turbo1', 'turbo2', 'turbom']],
     ['Ar frio', ['intercooler']],
+    ['Som da turbina', ['pente']],
   ],
   inj: [
     ['Alimentação', ['bicos', 'bicos2', 'bombac', 'bomba']],
@@ -942,12 +949,12 @@ function criaTuning(X) {
     (man !== 1 && limpa(), X.modo('tuning'), X.vista(0.72));
     const c = X.C,
       t = T();
-    DIESEL(c.t) && (cat == 'susp' || (cat == 'turbo' && TURBO(c.t))) && (cat = 'motor');
+    DIESEL(c.t) && cat == 'susp' && (cat = 'motor');
     topo('Tuning', c.nome, () => {
       (limpa(), X.casa());
     });
     const nv = {},
-      abaOk = ([k]) => !DIESEL(c.t) || (k != 'susp' && (k != 'turbo' || !TURBO(c.t))),
+      abaOk = ([k]) => !DIESEL(c.t) || k != 'susp',
       nav = `<div class="g3" style="margin-bottom:12px">${ABA.filter(abaOk).map(([k, n]) => `<button id="tu_${k}" class="${cat == k ? 'on' : ''}">${typeof n == 'string' ? n : n(DIESEL(c.t))}</button>`).join('')}</div>`;
     for (const [k] of ABA)
       nv['tu_' + k] = () => {
@@ -966,10 +973,10 @@ function criaTuning(X) {
         nav +
           lista() +
           AREA[cat].map(([n, l]) => {
-            const v = l.filter(k => (k != 'alivio' || !DIESEL(c.t)) && cabe(k, c.t));
+            const v = l.filter(k => (k != 'alivio' || !DIESEL(c.t)) && (k != 'pente' || TURBO(c.t) || t.i.turbo1) && cabe(k, c.t));
             return v.length ? `<h3>${n}</h3>` + v.map(it).join('') : '';
           }).join('') +
-          (cat == 'turbo' && temT(t)
+          (cat == 'turbo' && (temT(t) || TURBO(c.t))
             ? `<h3>Turbo ao tirar o pé</h3><div class="g2" style="margin-bottom:10px"><button id="w1" class="${comFlut(c) ? 'on' : 'l'}">Flutter (tu-tu-tu)</button><button id="w0" class="${comFlut(c) ? 'l' : 'on'}">${semFlut(c)}</button></div>`
             : '') +
           '<button id="din" class="p big" style="width:100%">Ir para o dinamômetro</button>',

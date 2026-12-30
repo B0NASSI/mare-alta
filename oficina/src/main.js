@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {buildCar,CAR_INFO} from './cars.js';
 import {buildEngine,PECA_INFO} from './engines.js';
-import {Motor,Som,DADOS} from './motor.js';import GRAVA from './diesel.bin';import FLUT from './flutter.bin';Som.banco=GRAVA;Som.flut=FLUT;
+import {Motor,Som,DADOS} from './motor.js';import GRAVA from './diesel.bin';import FLUT from './flutter.bin';import PENTE from './pente.bin';Som.pente=PENTE;Som.banco=GRAVA;Som.flut=FLUT;
 import {TRANS,GIRO,DIESEL,TURBO,V24,serve,MOTOR_DE,NCIL,ORDEM,REG,reg,INJ,NOME,VARIANTE,VALOR,PRECO,FALHAS,CODIGO,CLIENTES,ANUNCIO,base} from './dados.js';
 import {criaMec,fl,ch,val,nomeX,notaCh,sorteia,pressao,batida,cooler,seco,pistaMec,INT} from './mecanica.js';
 import {real,rl,defModo,estR,impedeR,pistaR,rodou,DENT,ATROPELA,quebraDent} from './real.js';
